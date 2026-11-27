@@ -1,3 +1,6 @@
+import Image from "next/image";
+import { owner } from "@/config/site";
+
 const skills: Record<string, string[]> = {
   Frontend: ["Vue.js", "Nuxt.js", "Next.js", "React", "TypeScript", "Tailwind CSS"],
   Backend: [".NET", "C#", "Node.js", "REST APIs"],
@@ -15,34 +18,44 @@ export default function About() {
 
         {/* Bio row */}
         <div className="flex flex-col md:flex-row gap-10 items-start mb-20">
-          {/* Photo placeholder */}
           <div className="shrink-0">
-            <div className="w-36 h-36 rounded-2xl bg-zinc-900 border border-zinc-700 flex items-center justify-center text-zinc-600 ring-2 ring-accent/20">
-              <PersonIcon />
-            </div>
+            {owner.photo ? (
+              <Image
+                src={owner.photo}
+                alt={owner.name}
+                width={144}
+                height={144}
+                className="w-36 h-36 rounded-2xl object-cover border border-zinc-700 ring-2 ring-accent/20"
+              />
+            ) : (
+              <div className="w-36 h-36 rounded-2xl bg-zinc-900 border border-zinc-700 flex items-center justify-center text-zinc-600 ring-2 ring-accent/20">
+                <PersonIcon />
+              </div>
+            )}
           </div>
 
-          {/* Text */}
           <div className="flex-1">
-            <h2 className="text-3xl font-bold text-zinc-100 mb-1">Your Name</h2>
-            <p className="text-accent font-mono text-sm mb-5">Full Stack Developer</p>
-            <p className="text-zinc-400 leading-relaxed max-w-2xl mb-6">
-              Placeholder bio. Passionate developer with experience building full-stack applications
-              from the ground up. Background in backend development with .NET and frontend with
-              Vue.js and React. Comfortable with Docker, CI/CD pipelines, and cloud infrastructure.
-              Currently based in [Location], open to opportunities in Australia and New Zealand.
-            </p>
+            <h2 className="text-3xl font-bold text-zinc-100 mb-1">{owner.name}</h2>
+            <p className="text-accent font-mono text-sm mb-5">{owner.role}</p>
+            <p className="text-zinc-400 leading-relaxed max-w-2xl mb-6">{owner.bio}</p>
 
+            {/* Each link appears only once it is set in .env */}
             <div className="flex flex-wrap gap-3">
-              <SocialLink href="https://github.com/placeholder" label="GitHub">
-                <GitHubIcon />
-              </SocialLink>
-              <SocialLink href="https://linkedin.com/in/placeholder" label="LinkedIn">
-                <LinkedInIcon />
-              </SocialLink>
-              <SocialLink href="mailto:placeholder@email.com" label="placeholder@email.com">
-                <EmailIcon />
-              </SocialLink>
+              {owner.githubUrl && (
+                <SocialLink href={owner.githubUrl} label="GitHub">
+                  <GitHubIcon />
+                </SocialLink>
+              )}
+              {owner.linkedinUrl && (
+                <SocialLink href={owner.linkedinUrl} label="LinkedIn">
+                  <LinkedInIcon />
+                </SocialLink>
+              )}
+              {owner.email && (
+                <SocialLink href={`mailto:${owner.email}`} label={owner.email}>
+                  <EmailIcon />
+                </SocialLink>
+              )}
             </div>
           </div>
         </div>

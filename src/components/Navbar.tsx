@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight } from "@/components/icons";
 import ScrollLink from "./ScrollLink";
+import { owner } from "@/config/site";
 
 export default function Navbar() {
   return (
@@ -18,15 +19,17 @@ export default function Navbar() {
           <ScrollLink href="#projects" className="hover:text-zinc-100 transition-colors">
             Projects
           </ScrollLink>
-          <a
-            href="https://github.com/placeholder"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-1.5 hover:text-zinc-100 transition-colors"
-          >
-            GitHub
-            <ArrowUpRight className="w-3.5 h-3.5 text-zinc-600" />
-          </a>
+          {owner.githubUrl && (
+            <a
+              href={owner.githubUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 hover:text-zinc-100 transition-colors"
+            >
+              GitHub
+              <ArrowUpRight className="w-3.5 h-3.5 text-zinc-600" />
+            </a>
+          )}
         </nav>
       </div>
     </header>

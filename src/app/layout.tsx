@@ -1,16 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { site } from "@/config/site";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
-// Relative OpenGraph images are resolved against this. Set NEXT_PUBLIC_SITE_URL
-// to the real domain at deploy time so shared links render a preview.
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  // Relative OpenGraph images resolve against this — see NEXT_PUBLIC_SITE_URL.
+  metadataBase: new URL(site.url),
   title: "PortfolioHub",
   description: "Explore and test my projects live — no setup, no cloning.",
   openGraph: {

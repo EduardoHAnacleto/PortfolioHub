@@ -1,3 +1,5 @@
+import { projectLinks } from "@/config/site";
+
 export type ProjectMedia =
   | { type: "image"; src: string; alt: string; width: number; height: number; caption?: string }
   | { type: "gif"; src: string; alt: string; width: number; height: number; caption?: string }
@@ -39,8 +41,8 @@ export const projects: Project[] = [
     description:
       "A complete barbershop management platform built with Clean Architecture. Includes appointment scheduling, client and barber management, and a service catalog. The backend is a .NET Web API with JWT authentication, Redis caching, and EF Core. The frontend is a Nuxt.js SPA with real-time feedback and a clean UX tailored for barbershop staff.",
     stack: ["Vue.js", "Nuxt.js", ".NET", "C#", "EF Core", "SQL Server", "Redis", "Docker"],
-    githubUrl: "https://github.com/placeholder/barbershop",
-    liveUrl: "https://placeholder-barbershop.portfoliohub.com",
+    githubUrl: projectLinks.barbershop.githubUrl,
+    liveUrl: projectLinks.barbershop.liveUrl,
     highlights: [
       "Clean Architecture with a clear domain, application and infrastructure split",
       "JWT authentication with role separation between staff and administrators",
@@ -66,7 +68,7 @@ export const projects: Project[] = [
     description:
       "PortfolioHub is the site you are reading right now. It removes the friction between a recruiter and a portfolio: instead of cloning repositories or hunting for scattered deploys, every project gets a page with a written overview, screenshots, and — where a deployment exists — an embedded live instance running on the same VPS. Built as a Next.js App Router application, containerised with Docker, and served behind nginx with Let's Encrypt.",
     stack: ["Next.js", "React", "TypeScript", "Tailwind CSS", "Docker", "Nginx"],
-    sourcePrivate: true,
+    githubUrl: "https://github.com/EduardoHAnacleto/PortfolioHub",
     thumbnail: "/media/portfoliohub/hero.png",
     highlights: [
       "Static generation for every project page via generateStaticParams",

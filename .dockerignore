@@ -7,9 +7,9 @@ node_modules
 npm-debug.log*
 *.md
 !IDEA.md
-screenshot-*.png
 Dockerfile
 .dockerignore
 docker-compose.yml
-.env
+# .env is deliberately NOT ignored: pages are statically generated, so
+# `next build` inside the image must read it. Local overrides stay out.
 .env*.local
