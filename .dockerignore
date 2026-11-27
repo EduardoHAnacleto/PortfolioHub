@@ -1,0 +1,15 @@
+node_modules
+.next
+.git
+.gitignore
+.claude
+.playwright-mcp
+npm-debug.log*
+*.md
+!IDEA.md
+screenshot-*.png
+Dockerfile
+.dockerignore
+docker-compose.yml
+.env
+.env*.local

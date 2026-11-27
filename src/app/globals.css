@@ -1,0 +1,40 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /*
+   * Dark scrollbars. `color-scheme: dark` alone leaves Chromium drawing a light
+   * track in several contexts (overflow strips, emulated mobile), which reads as
+   * a bright seam on this theme. These rules make it deterministic.
+   */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: theme("colors.zinc.700") transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: theme("colors.zinc.700");
+    border: 2px solid transparent;
+    background-clip: content-box;
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: theme("colors.zinc.600");
+    background-clip: content-box;
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
