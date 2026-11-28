@@ -39,15 +39,16 @@ export const projects: Project[] = [
     shortDescription:
       "Full-stack barbershop management system with scheduling, client management, and service catalog.",
     description:
-      "A complete barbershop management platform built with Clean Architecture. Includes appointment scheduling, client and barber management, and a service catalog. The backend is a .NET Web API with JWT authentication, Redis caching, and EF Core. The frontend is a Nuxt.js SPA with real-time feedback and a clean UX tailored for barbershop staff.",
-    stack: ["Vue.js", "Nuxt.js", ".NET", "C#", "EF Core", "SQL Server", "Redis", "Docker"],
-    githubUrl: projectLinks.barbershop.githubUrl,
+      "A complete barbershop management platform built with Clean Architecture. Includes appointment scheduling, client and barber management, a service catalog, and separate areas for administrators, barbers and clients. The backend is a .NET Web API with JWT authentication, Redis caching, SignalR and EF Core. The frontend is a Nuxt.js app that updates in real time as bookings change.",
+    stack: ["Vue.js", "Nuxt.js", ".NET", "C#", "EF Core", "SQL Server", "Redis", "SignalR", "Docker"],
+    githubUrl: "https://github.com/EduardoHAnacleto/BarberShop-Demo",
     liveUrl: projectLinks.barbershop.liveUrl,
     highlights: [
       "Clean Architecture with a clear domain, application and infrastructure split",
-      "JWT authentication with role separation between staff and administrators",
+      "JWT authentication with separate roles for administrators, barbers and clients",
       "Appointment scheduling with conflict detection across barbers",
       "Redis caching on the read-heavy service and availability endpoints",
+      "SignalR hubs push changes to appointments, schedules and the catalog to every open screen",
     ],
     useCases: [
       "A single barbershop managing its daily agenda and walk-ins",
@@ -55,9 +56,39 @@ export const projects: Project[] = [
       "A reference implementation of Clean Architecture in .NET",
     ],
     restrictions: [
-      "The hosted demo runs on EF Core InMemory — data resets on every redeploy",
-      "Redis is replaced by IMemoryCache in the portfolio profile to save VPS memory",
-      "Seed data is shared by all visitors; treat anything you create as temporary",
+      "The hosted demo runs on EF Core InMemory with seeded data that resets every 6 hours",
+      "The demo logins (admin, barber, client) are shared by every visitor, so they can't be edited, deleted or locked out",
+      "Accounts you register yourself are removed at the next reset",
+      "Emails are logged instead of sent, and Google sign-in is turned off",
+    ],
+  },
+  {
+    slug: "pharmacy",
+    name: "Pharmacy Storefront",
+    shortDescription:
+      "White-label promotions storefront with WhatsApp ordering and an admin panel. Runs in production at a pharmacy in Brazil.",
+    description:
+      "An online storefront for shops that want to show their promotions and take orders over WhatsApp — with no online payment and no customer personal data stored on the server. Nothing in the code is specific to one shop: name, branding, address, currency, language, delivery rules, opening hours and checkout fields are all data, edited from an admin screen. The backend is an ASP.NET Core 9 API with EF Core, SignalR and Redis; the frontend is a Vue 3 + TypeScript SPA. The demo here is a fictional New Zealand pharmacy.",
+    stack: ["Vue.js", "TypeScript", ".NET", "C#", "EF Core", "MySQL", "Redis", "SignalR", "Docker"],
+    githubUrl: "https://github.com/EduardoHAnacleto/Pharmacy-System-Demo",
+    liveUrl: projectLinks.pharmacy.liveUrl,
+    highlights: [
+      "Privacy by construction: customer details stay in the visitor's browser and the WhatsApp message, and a test fails the build if the data model gains a column for them",
+      "Live promotion grid over SignalR, with infinite scroll, search, filters and five sort orders",
+      "JWT with rotating refresh tokens in an HttpOnly cookie; passwords hashed with PBKDF2-HMAC-SHA256 at 600,000 iterations",
+      "Admin insights: conversion funnel, per-promotion performance, sales summary and an audit trail of every admin action",
+      "Integration tests against real MySQL and Redis with Testcontainers; Vitest and Playwright on the frontend",
+    ],
+    useCases: [
+      "A local pharmacy or shop publishing its promotions and taking orders over WhatsApp",
+      "A business that wants online orders without handling payments or storing customer data",
+      "Rebranding the whole storefront for another shop from the admin screen, with no code changes",
+    ],
+    restrictions: [
+      "The hosted demo runs on EF Core InMemory and resets every 6 hours to a seeded fictional shop",
+      "The admin login is public (demo / portfolio-demo) — everything you change is undone at the next reset",
+      "A reset can sign the admin out; sign in again with the same login",
+      "Checkout shows the WhatsApp message instead of opening WhatsApp; the shop's number is fictional",
     ],
   },
   {
@@ -127,18 +158,6 @@ export const projects: Project[] = [
         caption: "Project page: live demo on top, read-me below",
       },
     ],
-  },
-  {
-    slug: "project-two",
-    name: "Project Two",
-    shortDescription: "Placeholder — replace with your second project description.",
-    description:
-      "This is a placeholder for a second portfolio project. Replace with the real project name, description, stack, and URLs. It is wired to show the private-source and production-link states.",
-    stack: ["React", "Node.js", "PostgreSQL", "Docker"],
-    sourcePrivate: true,
-    productionUrl: "https://placeholder-project-two.com",
-    useCases: ["Placeholder use case — describe who this project is for."],
-    restrictions: ["Placeholder restriction — describe what the demo cannot do."],
   },
   {
     slug: "project-three",

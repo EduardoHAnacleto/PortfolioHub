@@ -57,14 +57,15 @@ export const owner = {
   email: read(process.env.NEXT_PUBLIC_OWNER_EMAIL),
 };
 
-/** Per-project values that depend on where things end up deployed. */
+/**
+ * Per-project values that depend on where things end up deployed.
+ * A live URL left unset hides the demo window instead of showing it offline.
+ */
 export const projectLinks = {
   barbershop: {
-    githubUrl: readUrl(
-      "NEXT_PUBLIC_BARBERSHOP_GITHUB_URL",
-      process.env.NEXT_PUBLIC_BARBERSHOP_GITHUB_URL,
-    ),
-    /** Unset hides the live demo window instead of showing it offline. */
     liveUrl: readUrl("NEXT_PUBLIC_BARBERSHOP_LIVE_URL", process.env.NEXT_PUBLIC_BARBERSHOP_LIVE_URL),
+  },
+  pharmacy: {
+    liveUrl: readUrl("NEXT_PUBLIC_PHARMACY_LIVE_URL", process.env.NEXT_PUBLIC_PHARMACY_LIVE_URL),
   },
 };
