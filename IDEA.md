@@ -2,13 +2,15 @@
 
 Um hub central de portfólio onde recrutadores podem explorar, entender e **testar ao vivo** os projetos do desenvolvedor — tudo em um único lugar.
 
+> **Estado em 29/11/2026:** aplicação funcional, rodando localmente em Docker, com repositório público no GitHub. Os dois projetos com backend — **BarberShop** e **Pharmacy Storefront** — já têm versão de demo pronta (EF Core InMemory, reset automático, logins públicos), cada uma em seu próprio repositório público, e aparecem **ao vivo dentro do hub localmente**. **Nada está implantado ainda**: o plano de hospedagem é EC2 x86 + Cloudflare (ver [Hosting](#hosting--ec2-x86--cloudflare)). O conteúdo pessoal (nome, bio, contatos) e um dos projetos ainda são placeholders.
+
 ---
 
 ## Conceito
 
-O recrutador acessa o PortfolioHub, visualiza os projetos disponíveis em cards, escolhe um para explorar, e é levado a uma página dedicada onde o projeto é **carregado via iframe** para interação real. Cada projeto tem uma descrição, stack tecnológica, e link para o repositório no GitHub.
+O recrutador acessa o PortfolioHub, vê os projetos em cards e escolhe um. A página do projeto mostra, **no topo**, o projeto rodando de verdade dentro de uma janela embedada (iframe), e **logo abaixo** um read-me: o que o projeto faz, casos de uso, tecnologias, restrições conhecidas, screenshots/GIFs/vídeo e links para produção e código-fonte.
 
-O objetivo é eliminar a fricção: em vez de o recrutador ter que clonar, rodar ou procurar deploys espalhados, ele testa direto no hub.
+O objetivo é eliminar a fricção: em vez de clonar, rodar ou procurar deploys espalhados, o recrutador testa e entende o projeto direto no hub.
 
 ---
 
@@ -16,111 +18,242 @@ O objetivo é eliminar a fricção: em vez de o recrutador ter que clonar, rodar
 
 ```
 Landing Page
+  ├─ Hero → "Browse Projects" / "About me"  (rolagem animada, passa pelas seções)
+  ├─ About (bio, links, skills)
   └─ Grid de cards de projetos
        └─ Clica em um projeto
-            └─ Página do projeto
-                 ├─ Descrição, stack, link GitHub
-                 └─ Iframe → projeto rodando no VPS
+            └─ Página do projeto (rolagem única, header fixo)
+                 ├─ Live demo  → janela com iframe + status (só se houver deploy)
+                 └─ Read me
+                      ├─ Descrição
+                      ├─ Galeria (imagens, GIFs, vídeo)
+                      ├─ What it does / Use cases
+                      ├─ Technologies
+                      ├─ Restrictions
+                      └─ Links → "Check out in production", GitHub ou "Source is private"
 ```
 
 ---
 
-## Funcionalidades Core
+## Funcionalidades
 
-- **Home/Landing page**: apresentação do desenvolvedor + grid de projetos
-- **Card de projeto**: nome, descrição curta, stack, thumbnail/screenshot, botão "Testar"
-- **Página do projeto**: descrição detalhada, stack completa, link GitHub, iframe do projeto rodando
-- **Navegação**: botão voltar para a home
-- **Responsividade**: funcional em desktop (foco do recrutador) e mobile
+**Landing**
+- ✅ Hero, About e grid de projetos
+- ✅ Links internos rolam até a seção em vez de pular (duração proporcional à distância, ~1,2s até Projects). Interrompe se o usuário rolar; respeita `prefers-reduced-motion`
+- ✅ Cards com thumbnail real ou empty state "No preview yet"
+
+**Página do projeto**
+- ✅ Live demo em janela com indicador de status (Connecting / Live / Offline) e link "Open ↗" permanente
+- ✅ Pre-flight de alcançabilidade antes de montar o iframe — projeto fora do ar mostra "Demo unavailable" com "Try again", nunca a página de erro do navegador
+- ✅ O iframe só é montado depois do pre-flight, nunca no HTML do servidor: no HTML estático ele começava a carregar antes da hidratação, e uma demo rápida disparava `load` antes de o React escutar — a janela ficava em "Connecting" até o timeout marcá-la como Offline
+- ✅ Read-me com descrição, destaques, casos de uso, tecnologias, restrições e links
+- ✅ Galeria com imagens, GIFs e vídeo; navegação por setas, teclado e thumbnails
+- ✅ "Check out in production" quando há deploy próprio; selo "Source is private" quando o código é fechado
+- ✅ Sem demo configurada → a página começa direto no read-me, sem janela vazia
+
+**Geral**
+- ✅ Páginas 404 e de erro no tema
+- ✅ Favicon, OpenGraph e Twitter card (preview ao compartilhar o link)
+- ✅ Tema dark consistente, inclusive barras de rolagem e ícones em SVG (setas Unicode viravam emoji no Windows)
+- ✅ Responsivo — verificado em 375px sem overflow horizontal
+- ✅ Valores pessoais e de deploy configuráveis via `.env`
 
 ---
 
 ## Tech Stack (PortfolioHub)
 
-**Runtime**: Node.js  
-**Framework**: Next.js (React)  
-**Estilização**: Tailwind CSS  
-**Design**: Dark/Tech — fundo escuro, tipografia limpa, cor de acento (verde neon, azul elétrico ou ciano)  
-**Container**: Docker (consistente com os demais projetos)
+| Camada | Escolha |
+|--------|---------|
+| Framework | Next.js 15 (App Router), todas as páginas geradas estaticamente |
+| UI | React 19, TypeScript 5 |
+| Estilização | Tailwind CSS 3.4 |
+| Design | Dark/Tech — fundo `zinc-950`, acento verde neon `#00ff88`, fontes Geist / Geist Mono |
+| Container (local) | Docker multi-stage sobre `node:20-alpine`, saída `standalone` (imagem ~275MB) |
 
-> Next.js escolhido sobre Nuxt.js por peso no mercado de AU/NZ (React dominante em vagas). Vue/Nuxt já está demonstrado no BarberShop-Front.
+> Next.js escolhido sobre Nuxt.js por peso no mercado de AU/NZ (React dominante em vagas). Vue/Nuxt já está demonstrado no BarberShop.
 
----
-
-## Hosting — VPS Hetzner CX32
-
-**Decisão:** VPS único para hospedar o PortfolioHub e todos os projetos embedados.
-
-**Por quê VPS:**
-- Um servidor fixo (~$9/mês) suporta N projetos sem custo adicional por projeto
-- Processos persistentes — sem cold start, sem sleep
-- Docker Compose por projeto, nginx como reverse proxy central
-- SSL gratuito com Let's Encrypt
-
-**Servidor escolhido:** Hetzner CX32
-| Spec | Valor |
-|------|-------|
-| vCPU | 4 |
-| RAM | 8GB |
-| Storage | 80GB SSD |
-| Bandwidth | 20TB/mês |
-| Preço | ~€8,49/mês (~$9) |
-
----
-
-## Arquitetura no VPS
+**Estrutura do código**
 
 ```
-Hetzner CX32
-  │
-  ├── nginx (porta 80/443) ← reverse proxy + SSL (Let's Encrypt)
-  │
-  ├── portfoliohub          → portfoliohub.com
-  ├── barbershop-front      → barbershop.portfoliohub.com
-  ├── barbershop-api        → api.barbershop.portfoliohub.com
-  └── [projeto-N]-...       → [projeto].portfoliohub.com
+src/
+  app/                 páginas (home, /projects/[slug], 404, erro), layout, favicon
+  components/          Hero, About, cards, ProjectFrame (demo), ProjectReadme, MediaGallery, ScrollLink
+  config/site.ts       único ponto que lê o .env
+  data/projects.ts     conteúdo de cada projeto
+public/media/<slug>/   screenshots, GIFs e vídeos de cada projeto
 ```
-
-Cada projeto tem seu próprio `docker-compose.yml` e é exposto via subdomínio. O nginx roteia pelo domínio e termina o SSL.
 
 ---
 
-## Estratégia de Dados para Demo
+## Rodando localmente
 
-Projetos com banco de dados (ex: BarberShop com SQL Server) utilizarão **EF Core InMemory** no ambiente de portfólio:
+```bash
+cp .env.example .env        # e preencha
+docker compose up -d --build
+# http://localhost:3010   (porta configurável via PORTFOLIOHUB_PORT)
+```
 
-- Sem container de banco de dados → menos RAM consumida no VPS
-- Dados pré-populados com seed ao iniciar
-- Reset automático a cada redeploy — recrutadores não veem dados uns dos outros
-- A arquitetura .NET (Clean Architecture, EF Core, JWT, Redis) permanece visível e funcional
+Para ver as demos dentro do hub, suba cada uma no seu repositório (detalhes no README de demo de cada um):
 
-> Alteração planejada no BarberShop: trocar `SQL Server` por `InMemory` e `Redis` por `IMemoryCache` no perfil de ambiente `Portfolio`. O projeto original não será afetado.
+| Demo | Repositório | Comando | Site | API |
+|------|-------------|---------|------|-----|
+| BarberShop | `BarberShop-Demo` | `docker compose -f docker-compose.demo.yml up -d --build` | http://localhost:8180 | http://localhost:5180/swagger |
+| Pharmacy | `Pharmacy-System-Demo` | `docker compose -f docker-compose.demo.yml up -d --build` | http://localhost:8190 | http://localhost:5190/swagger |
+
+As duas já liberam o hub local (`frame-ancestors 'self' http://localhost:3010`).
+
+## Configuração (`.env`)
+
+Tudo que ainda precisa ser decidido fica no `.env`; o `.env.example` documenta cada chave. O que já foi decidido (como os links do GitHub de cada projeto) fica fixo em `src/data/projects.ts`.
+
+- **Identidade** (`NEXT_PUBLIC_OWNER_NAME`, `_ROLE`, `_BIO`, `_PHOTO`) — mostram placeholder visível enquanto vazias
+- **Links** (`NEXT_PUBLIC_OWNER_GITHUB_URL`, `_LINKEDIN_URL`, `_EMAIL`) — ficam ocultos enquanto vazios
+- **Deploy** (`NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_BARBERSHOP_LIVE_URL`, `NEXT_PUBLIC_PHARMACY_LIVE_URL`) — URL da demo vazia esconde a janela de demo
+
+Pontos importantes:
+- Os valores são **gravados no HTML durante o build**. Depois de editar o `.env`, é preciso `docker compose up -d --build` — reiniciar o container não basta.
+- URL malformada (ex.: sem `https://`) **quebra o build** com uma mensagem indicando a chave.
+- O `.env` entra na imagem Docker. Tudo nele vira HTML público de qualquer forma — **nunca guardar segredos nele**.
+
+## Adicionando um projeto
+
+1. Nova entrada em `src/data/projects.ts` (`slug`, `name`, descrições, `stack`, `highlights`, `useCases`, `restrictions`, `media`, `githubUrl`)
+2. Mídia em `public/media/<slug>/` — GIFs são servidos sem reprocessamento para manter a animação
+3. URL da demo (`liveUrl`), que depende do deploy → chave nova no `.env` + leitura em `projectLinks` (`src/config/site.ts`)
+4. A demo precisa permitir o iframe do hub (ver requisitos em [Hosting](#hosting--ec2-x86--cloudflare))
+
+---
+
+## Hosting — EC2 x86 + Cloudflare
+
+**Decisão (28/11/2026), ainda não implantada.** Substitui o plano anterior (VPS Hetzner CX32 com nginx + Let's Encrypt): só as duas APIs precisam de processo rodando; todo o resto é arquivo estático.
+
+| Peça | Onde | Por quê |
+|------|------|---------|
+| PortfolioHub + fronts das demos | Cloudflare (Pages / Workers static assets), plano gratuito | Arquivos estáticos na CDN: sem servidor, sem cold start, HTTPS automático |
+| APIs do BarberShop e do Pharmacy + um Redis pequeno cada | Um EC2 **x86** — `t3.micro` ou `t3a.micro` (1 GB) | Consumo medido cabe com folga; x86 por decisão (sem ARM/Graviton) |
+| Entrada das APIs | Cloudflare Tunnel (`cloudflared` no EC2) | Nenhuma porta aberta: security group sem regra de entrada; o HTTPS termina na Cloudflare |
+| Domínio | Um só, com DNS na Cloudflare | Ver "Por que um domínio só" abaixo |
+
+**Subdomínios**
+
+```
+<domínio>                  → PortfolioHub              (Cloudflare, estático)
+barbershop.<domínio>       → front do BarberShop       (Cloudflare, estático)
+barbershop-api.<domínio>   → Tunnel → api:8080         (EC2)
+pharmacy.<domínio>         → front do Pharmacy         (Cloudflare, estático)
+pharmacy-api.<domínio>     → Tunnel → backend:80       (EC2)
+```
+
+- **Por que `barbershop-api.` e não `api.barbershop.`:** o certificado gratuito da Cloudflare (Universal SSL) cobre o domínio e **um** nível de subdomínio; dois níveis exigem certificado pago.
+- **Por que um domínio só:** os cookies de sessão — `bs_token` do BarberShop (`SameSite=Lax`) e o refresh token do Pharmacy (`SameSite=Strict`) — só viajam se hub, front e API forem o mesmo *site*. Subdomínios de um mesmo domínio são o mesmo site. Já `*.pages.dev` é um sufixo público: cada projeto lá seria um site diferente, e os cookies dentro do iframe do hub virariam third-party (bloqueados).
+
+**Dimensionamento (medido localmente, 28/11/2026)**
+
+| Container | Memória |
+|-----------|---------|
+| BarberShop API | 86–121 MiB |
+| Pharmacy API | 76–118 MiB |
+| Os dois Redis | ~7–11 MiB cada (teto de 32 MB e 24 MB, sem persistência) |
+| **Total das duas stacks** | **≈ 170–260 MiB** |
+
+Somando `cloudflared`, Docker e o sistema, cabe em 1 GB. Criar 1 GB de swap como margem. **Nunca compilar no servidor:** as imagens `linux/amd64` são publicadas no GHCR a cada push em `main` e podem ser baixadas sem login:
+- `ghcr.io/eduardohanacleto/barbershop-demo-api`
+- `ghcr.io/eduardohanacleto/pharmacy-demo-backend`
+
+**Custo estimado:** instância ~US$ 7–10/mês (varia por região — conferir na calculadora da AWS) + IPv4 público US$ 0,005/h (~US$ 3,65/mês; necessário para a saída do Tunnel e o download das imagens sem pagar um NAT Gateway) + disco gp3 de ~8 GB (< US$ 1). **Total ≈ US$ 11–15/mês**, mais o domínio. Cloudflare: US$ 0.
+
+**Requisitos para um projeto poder ser embedado no hub:**
+- Enviar `Content-Security-Policy: frame-ancestors https://<domínio do hub>` e **não** enviar `X-Frame-Options: DENY`/`SAMEORIGIN`. Nas duas demos, o build estático gera um arquivo `_headers` (Cloudflare) a partir de `DEMO_FRAME_ANCESTORS`. Um projeto que recusa o iframe carrega como caixa branca, e isso não é detectável de dentro do hub — por isso existe o link "Open ↗" permanente.
+- Ser servido em **HTTPS**. Com o hub em HTTPS, um demo em HTTP é bloqueado como conteúdo misto (aparece como Offline).
+
+**Variáveis de produção**
+
+| Onde | Variáveis |
+|------|-----------|
+| EC2 — BarberShop API (`.env` ao lado do compose) | `DEMO_JWT_KEY`, `DEMO_CORS_ALLOWED_ORIGINS=https://barbershop.<domínio>,https://<domínio>`, `DEMO_FRONTEND_URL=https://barbershop.<domínio>` |
+| EC2 — Pharmacy API | `JWT_SIGNING_KEY`, `DEMO_CORS_ALLOWED_ORIGINS=https://pharmacy.<domínio>`, `DEMO_CLIENT_IP_HEADER=CF-Connecting-IP` |
+| Cloudflare — front BarberShop | Root `frontend`, build `npm run generate:demo`, saída `.output/public`; `NUXT_PUBLIC_API_BASE=https://barbershop-api.<domínio>`, `DEMO_FRAME_ANCESTORS='self' https://<domínio>` |
+| Cloudflare — front Pharmacy | Root `frontend`, build `npm run build`, saída `dist` (`frontend/wrangler.jsonc` já configura o fallback de SPA); `VITE_DEMO_MODE=true`, `VITE_API_BASE_URL=https://pharmacy-api.<domínio>`, `DEMO_FRAME_ANCESTORS='self' https://<domínio>` |
+| Cloudflare — PortfolioHub | `NEXT_PUBLIC_SITE_URL=https://<domínio>`, `NEXT_PUBLIC_BARBERSHOP_LIVE_URL=https://barbershop.<domínio>`, `NEXT_PUBLIC_PHARMACY_LIVE_URL=https://pharmacy.<domínio>` |
+
+As chaves JWT ficam só no `.env` do servidor (fora do git), uma por API: se as duas compartilhassem a mesma chave, um token emitido por uma seria aceito pela outra.
+
+> **Pendente no hub:** hoje ele roda como servidor Node (`output: "standalone"`). Para a Cloudflare precisa virar export estático (`output: "export"`). Nada impede: todas as páginas já são geradas no build, não há rotas de API, e as imagens já são servidas sem otimização.
+
+---
+
+## Demos dos projetos
+
+Cada projeto com backend ganhou um **repositório de demo público**, separado do original: a versão de portfólio vive ali, e o projeto original continua intacto.
+
+| | BarberShop | Pharmacy Storefront |
+|---|---|---|
+| Repositório | [`BarberShop-Demo`](https://github.com/EduardoHAnacleto/BarberShop-Demo) — API na raiz + front Nuxt em `frontend/` | [`Pharmacy-System-Demo`](https://github.com/EduardoHAnacleto/Pharmacy-System-Demo) — `backend/` + `frontend/` |
+| Banco | EF Core InMemory (sem SQL Server) | EF Core InMemory (sem MySQL nem migrator) |
+| Integridade | `InMemoryIntegrityInterceptor` recria FKs, cascatas e índices únicos do `schema.sql` | — |
+| Redis | Mantido, pequeno (32 MB, sem persistência), esvaziado a cada reset | Mantido, pequeno (24 MB, sem persistência) |
+| Reset | A cada 6 h e no restart | A cada 6 h e no restart |
+| Login de demo | `admin@barbershop.com` / `Admin@123`, `carlos@barbershop.com` / `Worker@123`, `client@barbershop.com` / `Client@123` | `demo` / `portfolio-demo` |
+| Docs | `PORTFOLIO_DEMO.md` e `frontend/PORTFOLIO_DEMO.md` | `README_DEMO.md` |
+
+**Como funciona**
+- Perfil `ASPNETCORE_ENVIRONMENT=Portfolio`; Development e Production se comportam como antes.
+- **Reset sem janela vazia:** cada reset popula um banco InMemory **novo, com nome único**, e só então troca o banco ativo. Requisições em andamento terminam no antigo, que é descartado minutos depois. Ninguém vê a loja vazia ou pela metade.
+- **Sessões estáveis:** com a chave JWT fixa, os logins de demo continuam logados entre resets e restarts. No BarberShop, o id e o security stamp das contas de demo são semeados sempre iguais.
+- Os logins de demo são compartilhados: não podem ser editados, apagados nem bloqueados por tentativas erradas. No BarberShop, o logout de um visitante não derruba a sessão dos outros.
+- E-mail nunca é enviado (só logado); Google sign-in desligado; o WhatsApp do Pharmacy usa número fictício.
+- Os fronts de demo são **SPAs estáticos** (Nuxt com `ssr: false` e `nuxt generate`; Vite build): cabem no plano gratuito da Cloudflare sem rodar código no servidor.
+
+> O plano antigo de trocar Redis por `IMemoryCache` foi abandonado: o Redis pequeno custa ~7 MiB e mantém a arquitetura demonstrada igual à real.
+
+**Origem e sincronização**
+- Os repositórios de demo nasceram como *worktrees* dos originais (branch `portfolio-demo`, publicada como `main` do repo de demo) e guardam o histórico completo.
+- O front do BarberShop entrou em `frontend/` via `git subtree`, também com histórico.
+- Para trazer mudanças dos originais: `git pull <repo original> main` e, no BarberShop, `git subtree pull --prefix=frontend <BarberShop-Front> main`. Os comandos exatos estão nos docs de demo. Mudanças em auth, Swagger, forwarded headers ou na validação de agendamento podem conflitar com o código do modo Portfolio.
 
 ---
 
 ## Projetos no Hub
 
-| Projeto | Frontend | Backend | Storage (demo) |
-|---------|----------|---------|----------------|
-| BarberShop | Nuxt.js (Vue) | .NET API (C#) | EF Core InMemory |
-| *(outros a definir)* | | | |
+| Projeto | Stack | Read-me | Demo ao vivo | Código |
+|---------|-------|---------|--------------|--------|
+| BarberShop | Nuxt.js + .NET API (C#) | ✅ completo, sem mídia | ✅ local · ⏳ deploy | público — `BarberShop-Demo` |
+| Pharmacy Storefront | Vue 3 + ASP.NET Core 9 | ✅ completo, sem mídia | ✅ local · ⏳ deploy | público — `Pharmacy-System-Demo` |
+| PortfolioHub | Next.js | ✅ com galeria (4 screenshots + GIF) | — o hub não embeda a si mesmo | público |
+| Project Three | — | placeholder fictício | — | — |
+
+Project Three é uma entrada fictícia que existe para exercitar os estados da interface. É **conteúdo a substituir** (ou remover) em `src/data/projects.ts`, não configuração.
 
 ---
 
 ## Repositório
 
-- Nome: `PortfolioHub`
-- GitHub: `github.com/[username]/PortfolioHub`
+- GitHub: [`github.com/EduardoHAnacleto/PortfolioHub`](https://github.com/EduardoHAnacleto/PortfolioHub)
 - Visibilidade: público
+- Branch principal: `main`
 
 ---
 
 ## Próximos Passos
 
 1. ~~Escolher framework~~ → **Next.js**
-2. Criar estrutura do projeto com Docker
-3. Configurar nginx como reverse proxy
-4. Implementar Home + página de projeto (iframe)
-5. Adaptar BarberShop para InMemory (ambiente portfolio)
-6. Fazer deploy no VPS e validar iframe funcionando
-7. Iterar design e adicionar mais projetos
+2. ~~Criar estrutura do projeto com Docker~~ → multi-stage, `standalone`, compose com healthcheck
+3. ~~Implementar Home + página de projeto~~ → com demo embedada, read-me e galeria
+4. ~~Criar o perfil `Portfolio` no BarberShop~~ → InMemory + Redis pequeno, reset atômico, logins de demo
+5. ~~Publicar as demos~~ → `BarberShop-Demo` e `Pharmacy-System-Demo`, públicos (28/11/2026); Pharmacy entrou no hub no lugar do Project Two
+6. Preencher o `.env`: nome, cargo, bio, foto, LinkedIn, email
+7. Screenshots/GIF do BarberShop e do Pharmacy; substituir ou remover o Project Three
+8. Export estático do hub (`output: "export"`) para a Cloudflare
+9. Registrar o domínio e colocar o DNS na Cloudflare
+10. EC2 x86 (`t3.micro`/`t3a.micro`): Docker, swap de 1 GB, `.env` com as chaves JWT, `docker compose pull` + `up -d` só de API e Redis de cada demo, `cloudflared` com os dois hostnames de API
+11. Cloudflare: três projetos estáticos (hub, front BarberShop, front Pharmacy) com as variáveis da tabela acima e os subdomínios
+12. Validar em produção: iframe, logins, cookies e o reset de 6 h
+13. Iterar design e adicionar mais projetos
+
+**Pendências técnicas conhecidas**
+- Suporte a vídeo na galeria implementado, mas nunca testado com um arquivo real
+- Hub sem testes automatizados e sem CI
+- Antes de o JavaScript carregar (conexões muito lentas), os links da landing pulam em vez de rolar — comportamento de fallback esperado
+- Demos: o upgrade dos pacotes com vulnerabilidade alta foi adiado; os refresh tokens do Pharmacy não sobrevivem a um reset (o admin precisa entrar de novo)
+- Demos: o deploy na Cloudflare e o Tunnel ainda não foram testados de verdade
