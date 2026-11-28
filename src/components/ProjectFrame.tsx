@@ -37,7 +37,7 @@ export default function ProjectFrame({ src, title }: { src: string; title: strin
 
     setState("checking");
     fetch(src, { mode: "no-cors", cache: "no-store", signal: controller.signal })
-      .then(() => !cancelled && setState("loading"))
+      .then(() => !cancelled && setState((s) => (s === "checking" ? "loading" : s)))
       .catch(() => !cancelled && setState("failed"))
       .finally(() => clearTimeout(timer));
 
@@ -85,7 +85,11 @@ export default function ProjectFrame({ src, title }: { src: string; title: strin
       </div>
 
       <div className="relative flex-1 min-h-0">
-        {state !== "failed" && (
+        {/* Mounted only after the pre-flight, never in the server HTML: an
+            iframe in the static markup starts loading before hydration, and
+            a fast page fires `load` before React listens — the frame would
+            sit on "Connecting" until the timeout marked it offline. */}
+        {(state === "loading" || state === "ready") && (
           <iframe
             key={attempt}
             src={src}
