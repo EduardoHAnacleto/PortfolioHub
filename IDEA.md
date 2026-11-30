@@ -135,7 +135,7 @@ Pontos importantes:
 | Peça | Onde | Por quê |
 |------|------|---------|
 | PortfolioHub + fronts das demos | Cloudflare (Pages / Workers static assets), plano gratuito | Arquivos estáticos na CDN: sem servidor, sem cold start, HTTPS automático |
-| APIs do BarberShop e do Pharmacy + um Redis pequeno cada | Um EC2 **x86** — `t3.micro` ou `t3a.micro` (1 GB) | Consumo medido cabe com folga; x86 por decisão (sem ARM/Graviton) |
+| APIs do BarberShop (+ um Redis pequeno) e do Pharmacy (sem Redis) | Um EC2 **x86** — `t3.micro` ou `t3a.micro` (1 GB) | Consumo medido cabe com folga; x86 por decisão (sem ARM/Graviton) |
 | Entrada das APIs | Cloudflare Tunnel (`cloudflared` no EC2) | Nenhuma porta aberta: security group sem regra de entrada; o HTTPS termina na Cloudflare |
 | Domínio | Um só, com DNS na Cloudflare | Ver "Por que um domínio só" abaixo |
 
@@ -158,7 +158,7 @@ pharmacy-api.<domínio>     → Tunnel → backend:80       (EC2)
 |-----------|---------|
 | BarberShop API | 86–121 MiB |
 | Pharmacy API | 76–118 MiB |
-| Os dois Redis | ~7–11 MiB cada (teto de 32 MB e 24 MB, sem persistência) |
+| Redis do BarberShop | ~7 MiB (teto de 32 MB, sem persistência); o Pharmacy não usa mais Redis |
 | **Total das duas stacks** | **≈ 170–260 MiB** |
 
 Somando `cloudflared`, Docker e o sistema, cabe em 1 GB. Criar 1 GB de swap como margem. **Nunca compilar no servidor:** as imagens `linux/amd64` são publicadas no GHCR a cada push em `main` e podem ser baixadas sem login:
@@ -176,9 +176,9 @@ Somando `cloudflared`, Docker e o sistema, cabe em 1 GB. Criar 1 GB de swap como
 | Onde | Variáveis |
 |------|-----------|
 | EC2 — BarberShop API (`.env` ao lado do compose) | `DEMO_JWT_KEY`, `DEMO_CORS_ALLOWED_ORIGINS=https://barbershop.<domínio>,https://<domínio>`, `DEMO_FRONTEND_URL=https://barbershop.<domínio>` |
-| EC2 — Pharmacy API | `JWT_SIGNING_KEY`, `DEMO_CORS_ALLOWED_ORIGINS=https://pharmacy.<domínio>`, `DEMO_CLIENT_IP_HEADER=CF-Connecting-IP` |
+| EC2 — Pharmacy API | `JWT_SIGNING_KEY`, `DEMO_API_PUBLIC_URL=https://pharmacy-api.<domínio>` (também base das URLs de imagem), `DEMO_CORS_ALLOWED_ORIGINS=https://pharmacy.<domínio>`, `DEMO_CLIENT_IP_HEADER=CF-Connecting-IP` |
 | Cloudflare — front BarberShop | Root `frontend`, build `npx -y npm@11.13.0 ci && npm run generate:demo`, saída `.output/public`; `SKIP_DEPENDENCY_INSTALL=1` (o lockfile exige npm 11 e a imagem da Cloudflare traz npm 10), `NODE_VERSION=22`, `NUXT_PUBLIC_API_BASE=https://barbershop-api.<domínio>`, `DEMO_FRAME_ANCESTORS='self' https://<domínio>` |
-| Cloudflare — front Pharmacy | Root `frontend`, build `npm run build`, saída `dist` (`frontend/wrangler.jsonc` já configura o fallback de SPA); `VITE_DEMO_MODE=true`, `VITE_API_BASE_URL=https://pharmacy-api.<domínio>`, `DEMO_FRAME_ANCESTORS='self' https://<domínio>` |
+| Cloudflare — front Pharmacy | Cloudflare Pages, como a loja real: `npm run build` em `frontend/` e `npx wrangler pages deploy dist --project-name pharmacy-demo`; `VITE_DEMO_MODE=true`, `VITE_API_BASE_URL=https://pharmacy-api.<domínio>`, `VITE_ENABLED_LOCALES=en-NZ,pt-BR`, `DEMO_FRAME_ANCESTORS='self' https://<domínio>` |
 | Cloudflare — PortfolioHub | `NEXT_PUBLIC_SITE_URL=https://<domínio>`, `NEXT_PUBLIC_BARBERSHOP_LIVE_URL=https://barbershop.<domínio>`, `NEXT_PUBLIC_PHARMACY_LIVE_URL=https://pharmacy.<domínio>` |
 
 As chaves JWT ficam só no `.env` do servidor (fora do git), uma por API: se as duas compartilhassem a mesma chave, um token emitido por uma seria aceito pela outra.
@@ -196,8 +196,8 @@ Cada projeto com backend ganhou um **repositório de demo público**, separado d
 | Repositório | [`BarberShop-Demo`](https://github.com/EduardoHAnacleto/BarberShop-Demo) — API na raiz + front Nuxt em `frontend/` | [`Pharmacy-System-Demo`](https://github.com/EduardoHAnacleto/Pharmacy-System-Demo) — `backend/` + `frontend/` |
 | Banco | EF Core InMemory (sem SQL Server) | EF Core InMemory (sem MySQL nem migrator) |
 | Integridade | `InMemoryIntegrityInterceptor` recria FKs, cascatas e índices únicos do `schema.sql` (inclusive o filtrado: uma reserva ativa por barbeiro e horário); trava de agenda por barbeiro em processo, no lugar do `sp_getapplock` | — |
-| Versão do original | `fix/code-review-2026-08` da API e do front (sincronizado em 30/11/2026) | `main` |
-| Redis | Mantido, pequeno (32 MB, sem persistência), esvaziado a cada reset | Mantido, pequeno (24 MB, sem persistência) |
+| Versão do original | `fix/code-review-2026-08` da API e do front (sincronizado em 30/11/2026) | `claude/cloudflare-ec2` (sincronizado em 30/11/2026): Cloudflare Pages + R2 + Tunnel, Lightsail, i18n completo |
+| Redis | Mantido, pequeno (32 MB, sem persistência), esvaziado a cada reset | Nenhum: o original saiu do Redis ao ir para a Cloudflare; o cache de leitura é em memória e esvaziado a cada reset |
 | Reset | A cada 6 h e no restart | A cada 6 h e no restart |
 | Login de demo | `admin@barbershop.com` / `Admin@123`, `carlos@barbershop.com` / `Worker@123`, `client@barbershop.com` / `Client@123` | `demo` / `portfolio-demo` |
 | Docs | `PORTFOLIO_DEMO.md` e `frontend/PORTFOLIO_DEMO.md` | `README_DEMO.md` |
@@ -210,7 +210,9 @@ Cada projeto com backend ganhou um **repositório de demo público**, separado d
 - E-mail nunca é enviado (só logado); Google sign-in desligado; o WhatsApp do Pharmacy usa número fictício.
 - Os fronts de demo são **SPAs estáticos** (Nuxt com `ssr: false` e `nuxt generate`; Vite build): cabem no plano gratuito da Cloudflare sem rodar código no servidor.
 
-> O plano antigo de trocar Redis por `IMemoryCache` foi abandonado: o Redis pequeno custa ~7 MiB e mantém a arquitetura demonstrada igual à real.
+> No BarberShop o Redis pequeno ficou: custa ~7 MiB e mantém a arquitetura demonstrada igual à real. O Pharmacy acompanha o original, que trocou o Redis por cache em memória quando a Cloudflare passou a absorver as leituras públicas.
+>
+> O original do Pharmacy proíbe ser embedado (`frame-ancestors 'none'` no `_headers` do Pages). O build de demo reescreve só essa regra para liberar o hub, e falha se ela mudar de lugar.
 
 **Origem e sincronização**
 - Os repositórios de demo nasceram como *worktrees* dos originais (branch `portfolio-demo`, publicada como `main` do repo de demo) e guardam o histórico completo.
@@ -226,7 +228,7 @@ Cada projeto com backend ganhou um **repositório de demo público**, separado d
 | Projeto | Stack | Link | Código |
 |---------|-------|------|--------|
 | Kulumi | .NET 9 (monolito modular) + Nuxt 3 + Expo, PostgreSQL, Redis | https://kulumi.app | privado |
-| Pharmacy Storefront (loja real) | Vue 3 + ASP.NET Core 9, MySQL | ⏳ aparece quando `NEXT_PUBLIC_PHARMACY_PRODUCTION_URL` for preenchida | a loja: privado · o produto white-label: público |
+| Pharmacy Storefront (loja real) | Vue 3 + ASP.NET Core 9, MySQL 8.4, Cloudflare Pages + R2, Lightsail | ⏳ aparece quando `NEXT_PUBLIC_PHARMACY_PRODUCTION_URL` for preenchida | a loja: privado · o produto white-label: público |
 
 **Development & portfolio** — página com demo embedada e read-me.
 
@@ -239,7 +241,7 @@ Cada projeto com backend ganhou um **repositório de demo público**, separado d
 
 Project Three é uma entrada fictícia que existe para exercitar os estados da interface. É **conteúdo a substituir** (ou remover) em `src/data/projects.ts`, não configuração.
 
-**Idioma:** todas as demos abrem em inglês, inclusive para um navegador em português (BarberShop: sem detecção de idioma no build de demo; Pharmacy: locale inicial en-NZ e HTML estático em inglês no build de demo). O seletor de idioma de cada app continua oferecendo PT.
+**Idioma:** todas as demos abrem em inglês, inclusive para um navegador em português (BarberShop: sem detecção de idioma no build de demo; Pharmacy: `VITE_ENABLED_LOCALES=en-NZ,pt-BR` no build e `Localization:EnabledLocales` igual na API — o mecanismo do próprio original). O seletor de idioma de cada app continua oferecendo PT.
 
 **Testes E2E (`e2e/`, Playwright):** testam o hub e as duas demos **através da janela embedada do hub**, como o recrutador usa — então cobrem também framing, CORS, cookies entre subdomínios e as URLs de API dos builds. Rodam contra o portfólio já no ar: por padrão a topologia local (`local-prod/`); depois do deploy, `HUB_URL=https://<domínio> npm run test:e2e`. Detalhes e regras (dados compartilhados, rate limit de login) em [`e2e/README.md`](e2e/README.md).
 
@@ -264,7 +266,7 @@ Project Three é uma entrada fictícia que existe para exercitar os estados da i
 7. ~~Screenshots do BarberShop e do Pharmacy~~ (30/11/2026); falta substituir ou remover o Project Three
 8. Export estático do hub (`output: "export"`) para a Cloudflare
 9. Registrar o domínio e colocar o DNS na Cloudflare
-10. EC2 x86 (`t3.micro`/`t3a.micro`): Docker, swap de 1 GB, `.env` com as chaves JWT, `docker compose pull` + `up -d` só de API e Redis de cada demo, `cloudflared` com os dois hostnames de API
+10. EC2 x86 (`t3.micro`/`t3a.micro`): Docker, swap de 1 GB, `.env` com as chaves JWT, `docker compose pull` + `up -d` só das APIs (e do Redis do BarberShop), `cloudflared` com os dois hostnames de API
 11. Cloudflare: três projetos estáticos (hub, front BarberShop, front Pharmacy) com as variáveis da tabela acima e os subdomínios
 12. Validar em produção: iframe, logins, cookies e o reset de 6 h
 13. Iterar design e adicionar mais projetos

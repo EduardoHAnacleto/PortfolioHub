@@ -95,18 +95,18 @@ export const projects: Project[] = [
     shortDescription:
       "White-label promotions storefront with WhatsApp ordering and an admin panel. Runs in production at a pharmacy in Brazil.",
     description:
-      "An online storefront for shops that want to show their promotions and take orders over WhatsApp — with no online payment and no customer personal data stored on the server. Nothing in the code is specific to one shop: name, branding, address, currency, language, delivery rules, opening hours and checkout fields are all data, edited from an admin screen. The backend is an ASP.NET Core 9 API with EF Core, SignalR and Redis; the frontend is a Vue 3 + TypeScript SPA. The demo embedded here is a sandbox copy set up as a fictional New Zealand pharmacy, so nothing you do in it reaches the real shop.",
-    stack: ["Vue.js", "TypeScript", ".NET", "C#", "EF Core", "MySQL", "Redis", "SignalR", "Docker"],
+      "An online storefront for shops that want to show their promotions and take orders over WhatsApp — with no online payment and no customer personal data stored on the server. Nothing in the code is specific to one shop: name, branding, address, currency, language, delivery rules, opening hours and checkout fields are all data, edited from an admin screen. It runs behind Cloudflare: the Vue 3 + TypeScript storefront on Pages, images in R2, public reads cached at the edge, and an ASP.NET Core 9 API with EF Core on a small server behind a Cloudflare Tunnel, deployed continuously from CI. The demo embedded here is a sandbox copy set up as a fictional New Zealand pharmacy, so nothing you do in it reaches the real shop.",
+    stack: ["Vue.js", "TypeScript", ".NET", "C#", "EF Core", "MySQL", "Cloudflare", "Docker"],
     githubUrl: "https://github.com/EduardoHAnacleto/Pharmacy-System-Demo",
     liveUrl: projectLinks.pharmacy.liveUrl,
     productionUrl: projectLinks.pharmacy.productionUrl,
     thumbnail: "/media/pharmacy/storefront.png",
     highlights: [
       "Privacy by construction: customer details stay in the visitor's browser and the WhatsApp message, and a test fails the build if the data model gains a column for them",
-      "Live promotion grid over SignalR, with infinite scroll, search, filters and five sort orders",
+      "Built for the edge: public reads cached by Cloudflare, images on R2, and an API host that only sees writes, the admin and one request per URL a minute",
       "JWT with rotating refresh tokens in an HttpOnly cookie; passwords hashed with PBKDF2-HMAC-SHA256 at 600,000 iterations",
       "Admin insights: conversion funnel, per-promotion performance, sales summary and an audit trail of every admin action",
-      "Integration tests against real MySQL and Redis with Testcontainers; Vitest and Playwright on the frontend",
+      "Every word goes through i18n, API messages included, and the deployment picks its languages; tested against real MySQL and S3 storage with Testcontainers, plus Vitest and Playwright",
     ],
     useCases: [
       "A local pharmacy or shop publishing its promotions and taking orders over WhatsApp",
@@ -123,18 +123,18 @@ export const projects: Project[] = [
       {
         type: "image",
         src: "/media/pharmacy/storefront.png",
-        alt: "Harbour Lane Pharmacy storefront with search, category and price filters above the offers",
+        alt: "Harbour Lane Pharmacy storefront: the shop's banner with its delivery terms, category chips, search and the first offers",
         width: 1280,
         height: 800,
-        caption: "Storefront: search, filters and sort",
+        caption: "Storefront: the shop's banner, categories and search",
       },
       {
         type: "image",
         src: "/media/pharmacy/promotions.png",
-        alt: "Grid of pharmacy offers showing the original and promotional price and each offer's validity",
+        alt: "Grid of pharmacy offers with their discount, original and promotional price, savings and days left",
         width: 1280,
         height: 800,
-        caption: "Offers, updated in real time over SignalR",
+        caption: "Offers with their original and promotional prices",
       },
       {
         type: "image",
@@ -246,7 +246,7 @@ export const productionSites: ProductionSite[] = [
     name: "Pharmacy Storefront",
     shortDescription:
       "The live storefront of a real pharmacy: offers, cart and ordering over WhatsApp. Its demo is under Development & portfolio.",
-    stack: ["Vue.js", "TypeScript", ".NET", "C#", "MySQL", "Redis", "Docker"],
+    stack: ["Vue.js", "TypeScript", ".NET", "C#", "MySQL", "Cloudflare", "Docker"],
     url: projectLinks.pharmacy.productionUrl,
   },
   {
