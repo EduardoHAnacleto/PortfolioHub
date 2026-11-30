@@ -50,19 +50,25 @@ export function demoFrame(page: Page, slug: DemoSlug): Frame {
  * Run from the demo's origin, so the API's CORS policy applies exactly as it
  * does for the real site — and it works wherever the browser can resolve the
  * hosts, including *.localhost, which Node cannot on Windows.
+ *
+ * Cookies go only with /auth/* calls, as both apps send them: the pharmacy's
+ * public reads answer `Access-Control-Allow-Origin: *` so Cloudflare can cache
+ * them, and browsers refuse that answer to a request carrying credentials.
+ * Pass `credentials` to override.
  */
 export async function api<T = unknown>(
   page: Page,
   slug: DemoSlug,
   path: string,
-  init: { method?: string; body?: unknown; token?: string } = {},
+  init: { method?: string; body?: unknown; token?: string; credentials?: RequestCredentials } = {},
 ): Promise<{ status: number; body: T }> {
   const frame = demoFrame(page, slug);
+  const credentials = init.credentials ?? (/\/auth\//.test(path) ? "include" : "omit");
   return frame.evaluate(
-    async ({ url, method, body, token }) => {
+    async ({ url, method, body, token, credentials }) => {
       const response = await fetch(url, {
         method,
-        credentials: "include",
+        credentials,
         headers: {
           ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -78,7 +84,13 @@ export async function api<T = unknown>(
       }
       return { status: response.status, body: parsed as never };
     },
-    { url: `${demoHosts[slug].api}${path}`, method: init.method ?? "GET", body: init.body, token: init.token },
+    {
+      url: `${demoHosts[slug].api}${path}`,
+      method: init.method ?? "GET",
+      body: init.body,
+      token: init.token,
+      credentials,
+    },
   );
 }
 

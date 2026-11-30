@@ -94,6 +94,6 @@ test.describe("language", () => {
     const { frame } = await openDemo(page, "pharmacy");
 
     await expect(frame.locator("html")).toHaveAttribute("lang", "en-NZ");
-    await expect(frame.getByRole("button", { name: "Apply" })).toBeVisible();
+    await expect(frame.getByRole("link", { name: "Log in" }).first()).toBeVisible();
   });
 });
