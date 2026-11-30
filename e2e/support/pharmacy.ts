@@ -22,15 +22,21 @@ export interface OpeningRange {
 export interface StoreSettings {
   storeName: string;
   tagline: string | null;
+  logoUrl: string | null;
+  /** The picture beside the hero's title; null shows the built-in placeholder. */
+  heroImageUrl: string | null;
+  primaryColor: string;
   address: string | null;
   city: string | null;
   countryCode: string;
   timeZone: string;
+  phone: string | null;
   email: string | null;
   whatsAppNumber: string | null;
   whatsAppNumberIsManagedByEnvironment: boolean;
   currency: string;
   locale: string;
+  enabledLocales: string[];
   deliveryEnabled: boolean;
   pickupEnabled: boolean;
   deliveryFee: number;
@@ -39,6 +45,9 @@ export interface StoreSettings {
   collectTaxId: boolean;
   collectPostalCode: boolean;
   openingHours: Record<string, OpeningRange[]>;
+  businessNumber: string | null;
+  technicalManagerName: string | null;
+  technicalManagerLicense: string | null;
   footerText: string | null;
 }
 
@@ -46,7 +55,8 @@ export interface Offer {
   id: number;
   name: string;
   price: number;
-  priceBefore: number;
+  priceBefore: number | null;
+  /** Absolute: the API's public origin (Storage__PublicBaseUrl) and the file's path. */
   imageUrl: string;
   dateStart: string;
   dateEnd: string;
@@ -135,6 +145,16 @@ export async function reloadHub(page: Page) {
 }
 
 /**
+ * Loads the storefront afresh inside the demo window, as a visitor's next
+ * visit does: a new document, its reads asked for again (and answered from the
+ * browser's cache while that is still fresh).
+ */
+export async function reloadDemo(page: Page) {
+  const demo = demoFrame(page, "pharmacy");
+  await demo.goto(new URL("/", demo.url()).toString());
+}
+
+/**
  * The access token of the demo's admin session, kept current from the sign-in
  * and refresh responses the embedded site receives.
  */
@@ -186,6 +206,21 @@ export function displayDate(iso: string, locale: string): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: "short", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
 }
 
+/**
+ * An offer's date-time as the storefront prints it (formatDate in the app). A
+ * value with a zone ("…Z", seeded offers) is an instant, shown in the visitor's
+ * time zone; one without (what the admin saves) is a floating wall-clock date.
+ */
+export function shownDate(value: string, locale: string, timeZone: string): string {
+  if (!/(Z|[+-]\d{2}:\d{2})$/.test(value)) return displayDate(value.slice(0, 10), locale);
+  return new Intl.DateTimeFormat(locale, { dateStyle: "short", timeZone }).format(new Date(value));
+}
+
+/** A `yyyy-MM-dd` date as the API's alerts print it, whatever the language: "05/12". */
+export function alertDate(iso: string): string {
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+}
+
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 // ===============================
@@ -224,10 +259,29 @@ export async function activeOffers(page: Page, filter: OfferFilter = {}, pageSiz
   return body ?? { items: [], page: 1, pageSize, totalItems: 0, hasMore: false };
 }
 
+/**
+ * An offer as the API has it now. The read is edge-cacheable (a browser may
+ * reuse it for 15 s), so it is asked under an address no cache has seen.
+ */
 export async function offerById(page: Page, id: number): Promise<Offer> {
-  const { status, body } = await api<Offer>(page, "pharmacy", `/api/v1/item-promotions/${id}`);
+  const { status, body } = await api<Offer>(page, "pharmacy", `/api/v1/item-promotions/${id}?at=${Date.now()}`);
   expect(status, `GET /item-promotions/${id}`).toBe(200);
   return body;
+}
+
+/**
+ * Fetches a public read from the network, from inside the demo, and puts the
+ * answer in the browser's cache — what the demo's own request would leave
+ * there if it were made right now. The public reads say
+ * `Cache-Control: public, max-age=15, s-maxage=45`, so for the next 15 s the
+ * browser answers that address from this copy.
+ */
+export async function refetch(page: Page, path: string): Promise<{ status: number; cacheControl: string | null }> {
+  return demoFrame(page, "pharmacy").evaluate(async (url) => {
+    const response = await fetch(url, { cache: "reload", credentials: "omit" });
+    await response.arrayBuffer();
+    return { status: response.status, cacheControl: response.headers.get("cache-control") };
+  }, `${PHARMACY_API}${path}`);
 }
 
 // ===============================
@@ -379,8 +433,11 @@ export async function gridOffers(frame: FrameLocator) {
 /**
  * Waits until the grid shows exactly the API's first page for `filter`, in the
  * API's order — both re-read on every poll.
+ *
+ * The API is asked at the very address the grid asks (activeOffers), so while
+ * the browser reuses a cached answer both see the same copy of it.
  */
-export async function expectGridToMatch(page: Page, frame: FrameLocator, filter: OfferFilter) {
+export async function expectGridToMatch(page: Page, frame: FrameLocator, filter: OfferFilter, timeout = 15_000) {
   await expect
     .poll(
       async () => {
@@ -389,9 +446,104 @@ export async function expectGridToMatch(page: Page, frame: FrameLocator, filter:
         const b = expected.items.map((o) => o.name);
         return JSON.stringify(a) === JSON.stringify(b) ? "same" : `grid ${JSON.stringify(a)}\n api ${JSON.stringify(b)}`;
       },
-      { message: `grid matches the API for ${JSON.stringify(filter)}` },
+      { message: `grid matches the API for ${JSON.stringify(filter)}`, timeout },
     )
     .toBe("same");
+}
+
+/** Whether a response is the storefront grid's read for the search `term`. */
+export function isSearchFor(url: string, term: string): boolean {
+  if (!url.startsWith(`${PHARMACY_API}/api/v1/item-promotions/active?`)) return false;
+  return (new URL(url).searchParams.get("filter.search") ?? "") === term.trim();
+}
+
+/**
+ * Searches the storefront from its home page and waits for the grid to show
+ * the answer: the read for exactly that term, then the grid matching it.
+ *
+ * Emptying the box first makes even a repeated search ask again (the box
+ * waits for a pause in typing, so only the last value is sent).
+ */
+export async function searchStorefront(page: Page, frame: FrameLocator, term: string, timeout = 15_000) {
+  await click(frame.getByRole("navigation").getByRole("link", { name: "Home", exact: true }));
+
+  const box = frame.getByRole("searchbox", { name: "Search" });
+  const answered = page.waitForResponse((r) => isSearchFor(r.url(), term));
+  await box.fill("");
+  await box.fill(term);
+  await answered;
+
+  await expectGridToMatch(page, frame, { search: term }, timeout);
+}
+
+/**
+ * What the storefront shows for `term` on a fresh search — or null if the grid
+ * did not settle, so that expect.poll simply asks again.
+ */
+export async function storefrontResults(page: Page, frame: FrameLocator, term: string) {
+  try {
+    // Briefly: a grid that does not settle at once is asked again by the caller.
+    await searchStorefront(page, frame, term, 5_000);
+    return await gridOffers(frame);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Polls the storefront until `check` holds for what it shows for `term`.
+ *
+ * The open storefront is never told about a change (there is no real-time
+ * channel any more); it sees one on its next read. That read may be the
+ * browser's cached copy for up to 15 s (`max-age=15`) — and up to a minute
+ * behind Cloudflare in production — hence a poll, not a single look.
+ */
+export async function expectOnStorefront(
+  page: Page,
+  frame: FrameLocator,
+  term: string,
+  check: (shown: Awaited<ReturnType<typeof gridOffers>>) => boolean,
+  message: string,
+) {
+  await expect
+    .poll(async () => {
+      const shown = await storefrontResults(page, frame, term);
+      return shown !== null && check(shown);
+    }, { message, timeout: 40_000, intervals: [500, 1_000, 2_000] })
+    .toBe(true);
+}
+
+/** Opens the storefront's "More filters" disclosure (price range and sort) unless it is open. */
+export async function moreFilters(frame: FrameLocator) {
+  const disclosure = frame.locator("details", { has: frame.getByText("More filters", { exact: true }) });
+  if (!(await disclosure.evaluate((d: HTMLDetailsElement) => d.open))) {
+    await click(disclosure.getByText("More filters", { exact: true }));
+  }
+  await expect(disclosure).toHaveJSProperty("open", true);
+}
+
+// ===============================
+// The hero
+// ===============================
+
+/** The promises the hero makes, worked out from the shop's settings as HeroBanner.vue does. */
+export function heroPromises(settings: StoreSettings): string[] {
+  const promises: string[] = [];
+  if (settings.pickupEnabled) promises.push("Collect in store");
+
+  if (settings.deliveryEnabled) {
+    const listed = settings.deliveryCities.filter((c) => c.trim().length > 0);
+    const cities = listed.length > 0 ? listed : settings.city ? [settings.city] : [];
+
+    if (cities.length === 1) promises.push(`Delivery in ${cities[0]}`);
+    else if (cities.length > 1) promises.push(`Delivery to ${cities.length} towns`);
+    else promises.push("Home delivery");
+
+    if (settings.deliveryFee <= 0) promises.push("Free delivery");
+    else if (settings.minDeliveryTotal > 0) promises.push(`Minimum order ${money(settings.minDeliveryTotal, settings)}`);
+  }
+
+  return promises;
 }
 
 // ===============================
