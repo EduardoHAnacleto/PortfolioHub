@@ -2,7 +2,7 @@
 
 Um hub central de portfólio onde recrutadores podem explorar, entender e **testar ao vivo** os projetos do desenvolvedor — tudo em um único lugar.
 
-> **Estado em 30/11/2026:** aplicação funcional, rodando localmente em Docker, com repositório público no GitHub. Os dois projetos com backend — **BarberShop** e **Pharmacy Storefront** — já têm versão de demo pronta (EF Core InMemory, seed com dados realistas, reset automático, logins públicos), cada uma em seu próprio repositório público, com screenshots no hub e rodando **ao vivo dentro do hub numa simulação local da topologia de produção** (`local-prod/`: um domínio, subdomínios, proxy no lugar do Tunnel). **Nada está implantado ainda**: o plano de hospedagem é EC2 x86 + Cloudflare (ver [Hosting](#hosting--ec2-x86--cloudflare)). O conteúdo pessoal (nome, bio, contatos) e um dos projetos ainda são placeholders.
+> **Estado em 30/11/2026:** aplicação funcional, rodando localmente em Docker, com repositório público no GitHub. Os dois projetos com backend — **BarberShop** e **Pharmacy Storefront** — já têm versão de demo pronta (EF Core InMemory, seed com dados realistas, reset automático, logins públicos), cada uma em seu próprio repositório público, com screenshots no hub e rodando **ao vivo dentro do hub numa simulação local da topologia de produção** (`local-prod/`: um domínio, subdomínios, proxy no lugar do Tunnel). **Nada está implantado ainda**: o plano de hospedagem é EC2 x86 + Cloudflare (ver [Hosting](#hosting--ec2-x86--cloudflare)). Os projetos estão em duas categorias — **Em produção** (só link para o site real: Kulumi, e a farmácia quando lançar) e **Desenvolvimento & portfólio** (demos testáveis no hub) —, todas as demos abrem em inglês, e uma suíte E2E (`e2e/`) testa as duas demos através do hub. O conteúdo pessoal (nome, bio, contatos) e um dos projetos ainda são placeholders.
 
 ---
 
@@ -41,6 +41,7 @@ Landing Page
 - ✅ Hero, About e grid de projetos
 - ✅ Links internos rolam até a seção em vez de pular (duração proporcional à distância, ~1,2s até Projects). Interrompe se o usuário rolar; respeita `prefers-reduced-motion`
 - ✅ Cards com thumbnail real ou empty state "No preview yet"
+- ✅ Duas categorias: **In production** primeiro (o card inteiro é um link para o site real, em nova aba, sem página nem embed — ninguém mexe nos dados de um negócio real pelo hub) e **Development & portfolio** (página do projeto com demo embedada e read-me)
 
 **Página do projeto**
 - ✅ Live demo em janela com indicador de status (Connecting / Live / Offline) e link "Open ↗" permanente
@@ -111,6 +112,7 @@ Tudo que ainda precisa ser decidido fica no `.env`; o `.env.example` documenta c
 - **Identidade** (`NEXT_PUBLIC_OWNER_NAME`, `_ROLE`, `_BIO`, `_PHOTO`) — mostram placeholder visível enquanto vazias
 - **Links** (`NEXT_PUBLIC_OWNER_GITHUB_URL`, `_LINKEDIN_URL`, `_EMAIL`) — ficam ocultos enquanto vazios
 - **Deploy** (`NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_BARBERSHOP_LIVE_URL`, `NEXT_PUBLIC_PHARMACY_LIVE_URL`) — URL da demo vazia esconde a janela de demo
+- **Produção** (`NEXT_PUBLIC_PHARMACY_PRODUCTION_URL`) — o site real da farmácia quando lançar; vazio esconde o card dela em "In production"
 
 Pontos importantes:
 - Os valores são **gravados no HTML durante o build**. Depois de editar o `.env`, é preciso `docker compose up -d --build` — reiniciar o container não basta.
@@ -119,7 +121,7 @@ Pontos importantes:
 
 ## Adicionando um projeto
 
-1. Nova entrada em `src/data/projects.ts` (`slug`, `name`, descrições, `stack`, `highlights`, `useCases`, `restrictions`, `media`, `githubUrl`)
+1. Nova entrada em `src/data/projects.ts`: em `projects` se for uma demo testável no hub (`slug`, `name`, descrições, `stack`, `highlights`, `useCases`, `restrictions`, `media`, `githubUrl`), ou em `productionSites` se for um produto no ar que o hub só linka (`name`, `shortDescription`, `stack`, `url`, `thumbnail`)
 2. Mídia em `public/media/<slug>/` — GIFs são servidos sem reprocessamento para manter a animação
 3. URL da demo (`liveUrl`), que depende do deploy → chave nova no `.env` + leitura em `projectLinks` (`src/config/site.ts`)
 4. A demo precisa permitir o iframe do hub (ver requisitos em [Hosting](#hosting--ec2-x86--cloudflare))
@@ -219,14 +221,27 @@ Cada projeto com backend ganhou um **repositório de demo público**, separado d
 
 ## Projetos no Hub
 
+**In production** — o card leva direto ao site real; sem página, sem embed.
+
+| Projeto | Stack | Link | Código |
+|---------|-------|------|--------|
+| Kulumi | .NET 9 (monolito modular) + Nuxt 3 + Expo, PostgreSQL, Redis | https://kulumi.app | privado |
+| Pharmacy Storefront (loja real) | Vue 3 + ASP.NET Core 9, MySQL | ⏳ aparece quando `NEXT_PUBLIC_PHARMACY_PRODUCTION_URL` for preenchida | a loja: privado · o produto white-label: público |
+
+**Development & portfolio** — página com demo embedada e read-me.
+
 | Projeto | Stack | Read-me | Demo ao vivo | Código |
 |---------|-------|---------|--------------|--------|
 | BarberShop | Nuxt.js + .NET API (C#) | ✅ completo, 3 screenshots | ✅ local (topologia de produção) · ⏳ deploy | público — `BarberShop-Demo` |
-| Pharmacy Storefront | Vue 3 + ASP.NET Core 9 | ✅ completo, 3 screenshots | ✅ local (topologia de produção) · ⏳ deploy | público — `Pharmacy-System-Demo` |
+| Pharmacy Storefront (demo) | Vue 3 + ASP.NET Core 9 | ✅ completo, 3 screenshots | ✅ local (topologia de produção) · ⏳ deploy | público — `Pharmacy-System-Demo` |
 | PortfolioHub | Next.js | ✅ com galeria (4 screenshots + GIF) | — o hub não embeda a si mesmo | público |
 | Project Three | — | placeholder fictício | — | — |
 
 Project Three é uma entrada fictícia que existe para exercitar os estados da interface. É **conteúdo a substituir** (ou remover) em `src/data/projects.ts`, não configuração.
+
+**Idioma:** todas as demos abrem em inglês, inclusive para um navegador em português (BarberShop: sem detecção de idioma no build de demo; Pharmacy: locale inicial en-NZ e HTML estático em inglês no build de demo). O seletor de idioma de cada app continua oferecendo PT.
+
+**Testes E2E (`e2e/`, Playwright):** testam o hub e as duas demos **através da janela embedada do hub**, como o recrutador usa — então cobrem também framing, CORS, cookies entre subdomínios e as URLs de API dos builds. Rodam contra o portfólio já no ar: por padrão a topologia local (`local-prod/`); depois do deploy, `HUB_URL=https://<domínio> npm run test:e2e`. Detalhes e regras (dados compartilhados, rate limit de login) em [`e2e/README.md`](e2e/README.md).
 
 ---
 
@@ -256,7 +271,7 @@ Project Three é uma entrada fictícia que existe para exercitar os estados da i
 
 **Pendências técnicas conhecidas**
 - Suporte a vídeo na galeria implementado, mas nunca testado com um arquivo real
-- Hub sem testes automatizados e sem CI
+- Hub com testes E2E (`e2e/`) mas sem CI: a suíte depende do portfólio no ar, então o natural é rodá-la depois de cada deploy, contra o domínio real
 - Antes de o JavaScript carregar (conexões muito lentas), os links da landing pulam em vez de rolar — comportamento de fallback esperado
 - Demos: o upgrade dos pacotes com vulnerabilidade alta foi adiado; os refresh tokens do Pharmacy não sobrevivem a um reset (o admin precisa entrar de novo)
 - Demos: o deploy na Cloudflare e o Tunnel ainda não foram testados de verdade

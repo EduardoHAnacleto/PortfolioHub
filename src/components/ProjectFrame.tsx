@@ -61,7 +61,11 @@ export default function ProjectFrame({ src, title }: { src: string; title: strin
   const status = STATUS[state];
 
   return (
-    <div className="h-full flex flex-col rounded-xl border border-zinc-800 overflow-hidden bg-zinc-950 shadow-2xl shadow-black/40">
+    <div
+      data-testid="demo-window"
+      data-state={state}
+      className="h-full flex flex-col rounded-xl border border-zinc-800 overflow-hidden bg-zinc-950 shadow-2xl shadow-black/40"
+    >
       {/* Window bar. The open link is always here: a frame refused via
           X-Frame-Options loads as a blank box we cannot detect from outside. */}
       <div className="shrink-0 flex items-center gap-3 h-10 px-4 border-b border-zinc-800 bg-zinc-900">

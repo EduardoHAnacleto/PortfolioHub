@@ -1,0 +1,53 @@
+# End-to-end tests
+
+The portfolio as a visitor meets it. The hub is tested on its own, and each
+demo is driven **through the hub's embedded window** — the iframe a recruiter
+actually uses — not on its own site. So a passing run means the demo works
+*inside the portfolio*: framing allowed, CORS, cookies across subdomains, the
+API URLs baked into the static builds, real-time updates, sign-in sessions.
+
+| Spec | What it proves |
+|---|---|
+| `hub.spec.ts` | The two project groups (in production first), live products only linking out, each demo live from its own subdomain and allowed to be framed by the hub, read-me and sources, every demo opening in English even for a Portuguese browser |
+| `barbershop.spec.ts` | The BarberShop demo end to end: public site, anonymous booking, the three demo logins, admin pages and CRUD, real-time updates, the barber and client portals, sessions |
+| `pharmacy.spec.ts` | The Pharmacy demo end to end: storefront search and filters, cart and checkout (the WhatsApp hand-off), admin offers with image upload, categories, insights and CSV export, real-time updates, sessions |
+
+## Run
+
+The suite never starts a server: it runs against a portfolio that is already
+up.
+
+- **Locally**, the production-like topology in [`../local-prod`](../local-prod/README.md)
+  (the default):
+
+  ```bash
+  npx playwright install chromium   # once
+  npm run test:e2e
+  ```
+
+- **Against the deployed portfolio**, after a release:
+
+  ```bash
+  HUB_URL=https://<domain> \
+  BARBERSHOP_API_URL=https://barbershop-api.<domain> \
+  PHARMACY_API_URL=https://pharmacy-api.<domain> \
+  npm run test:e2e
+  ```
+
+One spec: `npx playwright test e2e/pharmacy.spec.ts`. Traces and screenshots of
+failures land in `test-results/`.
+
+## Rules the specs follow
+
+- **The demos are shared.** Everyone uses the same seeded data and the same
+  demo logins. A test creates its own data, named with `unique()`, and removes
+  it even when it fails; it never depends on exact seed counts or changes the
+  shop's settings or the demo accounts.
+- **Sign-ins are rate limited per IP** (the pharmacy: 10 per 5 minutes; the
+  barbershop: 30 per minute). Specs sign in once and reuse the page in a serial
+  block, and the config runs one worker. Running the whole suite several times
+  in a row can still hit the pharmacy's limit: wait out the 5 minutes.
+- **API calls go through the demo itself.** `api()` runs `fetch()` inside the
+  demo's frame, from its own origin, so the API's CORS policy applies as it
+  does for the real site — and it works with `*.localhost`, which Node does not
+  resolve on Windows.

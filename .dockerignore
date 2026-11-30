@@ -13,3 +13,9 @@ docker-compose.yml
 # .env is deliberately NOT ignored: pages are statically generated, so
 # `next build` inside the image must read it. Local overrides stay out.
 .env*.local
+
+# End-to-end tests run against a deployed portfolio, not inside the image
+e2e
+playwright.config.ts
+test-results
+playwright-report
