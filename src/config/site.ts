@@ -67,5 +67,10 @@ export const projectLinks = {
   },
   pharmacy: {
     liveUrl: readUrl("NEXT_PUBLIC_PHARMACY_LIVE_URL", process.env.NEXT_PUBLIC_PHARMACY_LIVE_URL),
+    /** The real shop, once it launches. Unset hides the "Production" button. */
+    productionUrl: readUrl(
+      "NEXT_PUBLIC_PHARMACY_PRODUCTION_URL",
+      process.env.NEXT_PUBLIC_PHARMACY_PRODUCTION_URL,
+    ),
   },
 };

@@ -62,7 +62,7 @@ export default function ProjectCard({ project }: { project: Project }) {
 }
 
 /** Deliberate empty state — echoes the hero grid so it reads as design, not a broken image. */
-function EmptyPreview() {
+export function EmptyPreview() {
   return (
     <div className="absolute inset-0 bg-gradient-to-br from-zinc-800 to-zinc-900 flex items-center justify-center">
       <div

@@ -95,10 +95,11 @@ export const projects: Project[] = [
     shortDescription:
       "White-label promotions storefront with WhatsApp ordering and an admin panel. Runs in production at a pharmacy in Brazil.",
     description:
-      "An online storefront for shops that want to show their promotions and take orders over WhatsApp — with no online payment and no customer personal data stored on the server. Nothing in the code is specific to one shop: name, branding, address, currency, language, delivery rules, opening hours and checkout fields are all data, edited from an admin screen. The backend is an ASP.NET Core 9 API with EF Core, SignalR and Redis; the frontend is a Vue 3 + TypeScript SPA. The demo here is a fictional New Zealand pharmacy.",
+      "An online storefront for shops that want to show their promotions and take orders over WhatsApp — with no online payment and no customer personal data stored on the server. Nothing in the code is specific to one shop: name, branding, address, currency, language, delivery rules, opening hours and checkout fields are all data, edited from an admin screen. The backend is an ASP.NET Core 9 API with EF Core, SignalR and Redis; the frontend is a Vue 3 + TypeScript SPA. The demo embedded here is a sandbox copy set up as a fictional New Zealand pharmacy, so nothing you do in it reaches the real shop.",
     stack: ["Vue.js", "TypeScript", ".NET", "C#", "EF Core", "MySQL", "Redis", "SignalR", "Docker"],
     githubUrl: "https://github.com/EduardoHAnacleto/Pharmacy-System-Demo",
     liveUrl: projectLinks.pharmacy.liveUrl,
+    productionUrl: projectLinks.pharmacy.productionUrl,
     thumbnail: "/media/pharmacy/storefront.png",
     highlights: [
       "Privacy by construction: customer details stay in the visitor's browser and the WhatsApp message, and a test fails the build if the data model gains a column for them",
@@ -221,5 +222,40 @@ export const projects: Project[] = [
       "This is a placeholder for a third portfolio project. Replace with the real project name, description, stack, and URLs.",
     stack: ["Next.js", "TypeScript", "Tailwind CSS", "Prisma"],
     githubUrl: "https://github.com/placeholder/project-three",
+  },
+];
+
+/**
+ * Live products used by real people. The hub only links to them — no page, no
+ * embed — so a recruiter never acts on a real business's data. A product that
+ * also has a demo (the pharmacy) appears again under `projects`, as that demo.
+ */
+export interface ProductionSite {
+  slug: string;
+  name: string;
+  shortDescription: string;
+  stack: string[];
+  /** Where the card goes. Unset hides the card, since it has nowhere else to go. */
+  url?: string;
+  thumbnail?: string;
+}
+
+export const productionSites: ProductionSite[] = [
+  {
+    slug: "pharmacy",
+    name: "Pharmacy Storefront",
+    shortDescription:
+      "The live storefront of a real pharmacy: offers, cart and ordering over WhatsApp. Its demo is under Development & portfolio.",
+    stack: ["Vue.js", "TypeScript", ".NET", "C#", "MySQL", "Redis", "Docker"],
+    url: projectLinks.pharmacy.productionUrl,
+  },
+  {
+    slug: "kulumi",
+    name: "Kulumi",
+    shortDescription:
+      "Community listings for migrant communities in New Zealand — services, events, jobs and businesses from your own community, in your own language.",
+    stack: ["Nuxt.js", "Vue.js", ".NET", "C#", "PostgreSQL", "Redis", "Expo", "Cloudflare"],
+    url: "https://kulumi.app",
+    thumbnail: "/media/kulumi/home.png",
   },
 ];
