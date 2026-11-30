@@ -9,8 +9,14 @@ API URLs baked into the static builds, real-time updates, sign-in sessions.
 | Spec | What it proves |
 |---|---|
 | `hub.spec.ts` | The two project groups (in production first), live products only linking out, each demo live from its own subdomain and allowed to be framed by the hub, read-me and sources, every demo opening in English even for a Portuguese browser |
-| `barbershop.spec.ts` | The BarberShop demo end to end: public site, anonymous booking, the three demo logins, admin pages and CRUD, real-time updates, the barber and client portals, sessions |
-| `pharmacy.spec.ts` | The Pharmacy demo end to end: storefront search and filters, cart and checkout (the WhatsApp hand-off), admin offers with image upload, categories, insights and CSV export, real-time updates, sessions |
+| `barbershop.spec.ts` | The BarberShop demo end to end (19 tests): public site, anonymous booking, the three demo logins, admin pages and CRUD, real-time updates, the barber and client portals, sessions |
+| `pharmacy.spec.ts` | The Pharmacy demo end to end (35 tests): storefront search and filters, cart and checkout (the WhatsApp hand-off), admin offers with image upload, categories, insights and CSV export, real-time updates, sessions |
+
+A test marked `test.fail()` describes how the app *should* behave and fails
+today because of a known bug, named in its comment; Playwright counts it as
+passing while it keeps failing, and flags it as soon as the bug is fixed —
+then remove the mark. The pharmacy spec has ten of them, each with a `// BUG:`
+comment that names the cause.
 
 ## Run
 
