@@ -173,7 +173,7 @@ Somando `cloudflared`, Docker e o sistema, cabe em 1 GB. Criar 1 GB de swap como
 |------|-----------|
 | EC2 — BarberShop API (`.env` ao lado do compose) | `DEMO_JWT_KEY`, `DEMO_CORS_ALLOWED_ORIGINS=https://barbershop.<domínio>,https://<domínio>`, `DEMO_FRONTEND_URL=https://barbershop.<domínio>` |
 | EC2 — Pharmacy API | `JWT_SIGNING_KEY`, `DEMO_CORS_ALLOWED_ORIGINS=https://pharmacy.<domínio>`, `DEMO_CLIENT_IP_HEADER=CF-Connecting-IP` |
-| Cloudflare — front BarberShop | Root `frontend`, build `npm run generate:demo`, saída `.output/public`; `NUXT_PUBLIC_API_BASE=https://barbershop-api.<domínio>`, `DEMO_FRAME_ANCESTORS='self' https://<domínio>` |
+| Cloudflare — front BarberShop | Root `frontend`, build `npx -y npm@11.13.0 ci && npm run generate:demo`, saída `.output/public`; `SKIP_DEPENDENCY_INSTALL=1` (o lockfile exige npm 11 e a imagem da Cloudflare traz npm 10), `NODE_VERSION=22`, `NUXT_PUBLIC_API_BASE=https://barbershop-api.<domínio>`, `DEMO_FRAME_ANCESTORS='self' https://<domínio>` |
 | Cloudflare — front Pharmacy | Root `frontend`, build `npm run build`, saída `dist` (`frontend/wrangler.jsonc` já configura o fallback de SPA); `VITE_DEMO_MODE=true`, `VITE_API_BASE_URL=https://pharmacy-api.<domínio>`, `DEMO_FRAME_ANCESTORS='self' https://<domínio>` |
 | Cloudflare — PortfolioHub | `NEXT_PUBLIC_SITE_URL=https://<domínio>`, `NEXT_PUBLIC_BARBERSHOP_LIVE_URL=https://barbershop.<domínio>`, `NEXT_PUBLIC_PHARMACY_LIVE_URL=https://pharmacy.<domínio>` |
 
@@ -191,7 +191,8 @@ Cada projeto com backend ganhou um **repositório de demo público**, separado d
 |---|---|---|
 | Repositório | [`BarberShop-Demo`](https://github.com/EduardoHAnacleto/BarberShop-Demo) — API na raiz + front Nuxt em `frontend/` | [`Pharmacy-System-Demo`](https://github.com/EduardoHAnacleto/Pharmacy-System-Demo) — `backend/` + `frontend/` |
 | Banco | EF Core InMemory (sem SQL Server) | EF Core InMemory (sem MySQL nem migrator) |
-| Integridade | `InMemoryIntegrityInterceptor` recria FKs, cascatas e índices únicos do `schema.sql` | — |
+| Integridade | `InMemoryIntegrityInterceptor` recria FKs, cascatas e índices únicos do `schema.sql` (inclusive o filtrado: uma reserva ativa por barbeiro e horário); trava de agenda por barbeiro em processo, no lugar do `sp_getapplock` | — |
+| Versão do original | `fix/code-review-2026-08` da API e do front (sincronizado em 30/11/2026) | `main` |
 | Redis | Mantido, pequeno (32 MB, sem persistência), esvaziado a cada reset | Mantido, pequeno (24 MB, sem persistência) |
 | Reset | A cada 6 h e no restart | A cada 6 h e no restart |
 | Login de demo | `admin@barbershop.com` / `Admin@123`, `carlos@barbershop.com` / `Worker@123`, `client@barbershop.com` / `Client@123` | `demo` / `portfolio-demo` |
