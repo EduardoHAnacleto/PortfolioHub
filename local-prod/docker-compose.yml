@@ -1,0 +1,31 @@
+# Local stand-in for the production edge — see README.md in this folder.
+#
+#   docker compose -f local-prod/docker-compose.yml up -d
+#   → http://portfolio.localhost:8088
+#
+# Joins the Docker networks of the hub and the two demo stacks, so those must
+# be up first (their networks are declared external here).
+name: portfolio-edge
+
+services:
+  edge:
+    image: caddy:2.10-alpine
+    ports:
+      # The port is also written into every site address in the Caddyfile.
+      - "127.0.0.1:8088:8088"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    networks: [portfoliohub, barbershop, pharmacy]
+    mem_limit: 64m
+    restart: unless-stopped
+
+networks:
+  portfoliohub:
+    external: true
+    name: portfoliohub_default
+  barbershop:
+    external: true
+    name: barbershop-demo_default
+  pharmacy:
+    external: true
+    name: pharmacy-demo_default

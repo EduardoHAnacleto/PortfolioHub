@@ -1,0 +1,30 @@
+# Local stand-in for the production edge (Cloudflare + Cloudflare Tunnel).
+#
+# One domain with flat subdomains, each routed to a container on its stack's
+# Docker network — the same routing cloudflared will do on the EC2 host. The
+# names end in .localhost, which every browser resolves to this machine, so no
+# hosts file is needed. See README.md in this folder.
+{
+	auto_https off
+	admin off
+}
+
+http://portfolio.localhost:8088 {
+	reverse_proxy portfoliohub:3000
+}
+
+http://barbershop.portfolio.localhost:8088 {
+	reverse_proxy barbershop-demo-web-1:80
+}
+
+http://barbershop-api.portfolio.localhost:8088 {
+	reverse_proxy barbershop-demo-api-1:8080
+}
+
+http://pharmacy.portfolio.localhost:8088 {
+	reverse_proxy pharmacy-demo-frontend-1:80
+}
+
+http://pharmacy-api.portfolio.localhost:8088 {
+	reverse_proxy pharmacy-demo-backend-1:80
+}

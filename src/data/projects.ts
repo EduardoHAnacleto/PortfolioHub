@@ -43,6 +43,7 @@ export const projects: Project[] = [
     stack: ["Vue.js", "Nuxt.js", ".NET", "C#", "EF Core", "SQL Server", "Redis", "SignalR", "Docker"],
     githubUrl: "https://github.com/EduardoHAnacleto/BarberShop-Demo",
     liveUrl: projectLinks.barbershop.liveUrl,
+    thumbnail: "/media/barbershop/landing.png",
     highlights: [
       "Clean Architecture with a clear domain, application and infrastructure split",
       "JWT authentication with separate roles for administrators, barbers and clients",
@@ -61,6 +62,32 @@ export const projects: Project[] = [
       "Accounts you register yourself are removed at the next reset",
       "Emails are logged instead of sent, and Google sign-in is turned off",
     ],
+    media: [
+      {
+        type: "image",
+        src: "/media/barbershop/landing.png",
+        alt: "BarberShop landing page with the shop's open-now badge and the Book Now button",
+        width: 1280,
+        height: 800,
+        caption: "Public landing page",
+      },
+      {
+        type: "image",
+        src: "/media/barbershop/booking.png",
+        alt: "Booking flow, step one: choosing a service from the catalogue with prices and durations",
+        width: 1280,
+        height: 800,
+        caption: "Booking flow: service, barber and time, then confirm",
+      },
+      {
+        type: "image",
+        src: "/media/barbershop/admin-dashboard.png",
+        alt: "Admin dashboard with 30-day revenue, today's bookings, a 7-day chart and the services distribution",
+        width: 1280,
+        height: 800,
+        caption: "Admin dashboard, live over SignalR",
+      },
+    ],
   },
   {
     slug: "pharmacy",
@@ -72,6 +99,7 @@ export const projects: Project[] = [
     stack: ["Vue.js", "TypeScript", ".NET", "C#", "EF Core", "MySQL", "Redis", "SignalR", "Docker"],
     githubUrl: "https://github.com/EduardoHAnacleto/Pharmacy-System-Demo",
     liveUrl: projectLinks.pharmacy.liveUrl,
+    thumbnail: "/media/pharmacy/storefront.png",
     highlights: [
       "Privacy by construction: customer details stay in the visitor's browser and the WhatsApp message, and a test fails the build if the data model gains a column for them",
       "Live promotion grid over SignalR, with infinite scroll, search, filters and five sort orders",
@@ -89,6 +117,32 @@ export const projects: Project[] = [
       "The admin login is public (demo / portfolio-demo) — everything you change is undone at the next reset",
       "A reset can sign the admin out; sign in again with the same login",
       "Checkout shows the WhatsApp message instead of opening WhatsApp; the shop's number is fictional",
+    ],
+    media: [
+      {
+        type: "image",
+        src: "/media/pharmacy/storefront.png",
+        alt: "Harbour Lane Pharmacy storefront with search, category and price filters above the offers",
+        width: 1280,
+        height: 800,
+        caption: "Storefront: search, filters and sort",
+      },
+      {
+        type: "image",
+        src: "/media/pharmacy/promotions.png",
+        alt: "Grid of pharmacy offers showing the original and promotional price and each offer's validity",
+        width: 1280,
+        height: 800,
+        caption: "Offers, updated in real time over SignalR",
+      },
+      {
+        type: "image",
+        src: "/media/pharmacy/admin-insights.png",
+        alt: "Admin insights with operational alerts and a conversion funnel from offer views to orders",
+        width: 1280,
+        height: 800,
+        caption: "Admin insights: alerts and the conversion funnel",
+      },
     ],
   },
   {

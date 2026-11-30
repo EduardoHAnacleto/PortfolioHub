@@ -2,7 +2,7 @@
 
 Um hub central de portfólio onde recrutadores podem explorar, entender e **testar ao vivo** os projetos do desenvolvedor — tudo em um único lugar.
 
-> **Estado em 29/11/2026:** aplicação funcional, rodando localmente em Docker, com repositório público no GitHub. Os dois projetos com backend — **BarberShop** e **Pharmacy Storefront** — já têm versão de demo pronta (EF Core InMemory, reset automático, logins públicos), cada uma em seu próprio repositório público, e aparecem **ao vivo dentro do hub localmente**. **Nada está implantado ainda**: o plano de hospedagem é EC2 x86 + Cloudflare (ver [Hosting](#hosting--ec2-x86--cloudflare)). O conteúdo pessoal (nome, bio, contatos) e um dos projetos ainda são placeholders.
+> **Estado em 30/11/2026:** aplicação funcional, rodando localmente em Docker, com repositório público no GitHub. Os dois projetos com backend — **BarberShop** e **Pharmacy Storefront** — já têm versão de demo pronta (EF Core InMemory, seed com dados realistas, reset automático, logins públicos), cada uma em seu próprio repositório público, com screenshots no hub e rodando **ao vivo dentro do hub numa simulação local da topologia de produção** (`local-prod/`: um domínio, subdomínios, proxy no lugar do Tunnel). **Nada está implantado ainda**: o plano de hospedagem é EC2 x86 + Cloudflare (ver [Hosting](#hosting--ec2-x86--cloudflare)). O conteúdo pessoal (nome, bio, contatos) e um dos projetos ainda são placeholders.
 
 ---
 
@@ -101,6 +101,8 @@ Para ver as demos dentro do hub, suba cada uma no seu repositório (detalhes no 
 | Pharmacy | `Pharmacy-System-Demo` | `docker compose -f docker-compose.demo.yml up -d --build` | http://localhost:8190 | http://localhost:5190/swagger |
 
 As duas já liberam o hub local (`frame-ancestors 'self' http://localhost:3010`).
+
+**Simulação de produção (`local-prod/`):** um Caddy faz o papel do Cloudflare Tunnel e publica tudo em subdomínios de `portfolio.localhost:8088` — hub em http://portfolio.localhost:8088, demos em `barbershop.`/`pharmacy.` e APIs em `barbershop-api.`/`pharmacy-api.`. Os navegadores resolvem `*.localhost` sozinhos, então não há arquivo hosts. Serve para testar antes do deploy o que só quebra com domínios reais: cookies entre subdomínios, CORS, `frame-ancestors` e as URLs de API gravadas nos builds estáticos. Passo a passo em [`local-prod/README.md`](local-prod/README.md).
 
 ## Configuração (`.env`)
 
@@ -219,8 +221,8 @@ Cada projeto com backend ganhou um **repositório de demo público**, separado d
 
 | Projeto | Stack | Read-me | Demo ao vivo | Código |
 |---------|-------|---------|--------------|--------|
-| BarberShop | Nuxt.js + .NET API (C#) | ✅ completo, sem mídia | ✅ local · ⏳ deploy | público — `BarberShop-Demo` |
-| Pharmacy Storefront | Vue 3 + ASP.NET Core 9 | ✅ completo, sem mídia | ✅ local · ⏳ deploy | público — `Pharmacy-System-Demo` |
+| BarberShop | Nuxt.js + .NET API (C#) | ✅ completo, 3 screenshots | ✅ local (topologia de produção) · ⏳ deploy | público — `BarberShop-Demo` |
+| Pharmacy Storefront | Vue 3 + ASP.NET Core 9 | ✅ completo, 3 screenshots | ✅ local (topologia de produção) · ⏳ deploy | público — `Pharmacy-System-Demo` |
 | PortfolioHub | Next.js | ✅ com galeria (4 screenshots + GIF) | — o hub não embeda a si mesmo | público |
 | Project Three | — | placeholder fictício | — | — |
 
@@ -244,7 +246,7 @@ Project Three é uma entrada fictícia que existe para exercitar os estados da i
 4. ~~Criar o perfil `Portfolio` no BarberShop~~ → InMemory + Redis pequeno, reset atômico, logins de demo
 5. ~~Publicar as demos~~ → `BarberShop-Demo` e `Pharmacy-System-Demo`, públicos (28/11/2026); Pharmacy entrou no hub no lugar do Project Two
 6. Preencher o `.env`: nome, cargo, bio, foto, LinkedIn, email
-7. Screenshots/GIF do BarberShop e do Pharmacy; substituir ou remover o Project Three
+7. ~~Screenshots do BarberShop e do Pharmacy~~ (30/11/2026); falta substituir ou remover o Project Three
 8. Export estático do hub (`output: "export"`) para a Cloudflare
 9. Registrar o domínio e colocar o DNS na Cloudflare
 10. EC2 x86 (`t3.micro`/`t3a.micro`): Docker, swap de 1 GB, `.env` com as chaves JWT, `docker compose pull` + `up -d` só de API e Redis de cada demo, `cloudflared` com os dois hostnames de API
