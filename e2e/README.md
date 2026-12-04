@@ -11,6 +11,7 @@ API URLs baked into the static builds, real-time updates, sign-in sessions.
 | `hub.spec.ts` | The two project groups (in production first), live products only linking out, each demo live from its own subdomain and allowed to be framed by the hub, read-me and sources, every demo opening in English even for a Portuguese browser |
 | `barbershop.spec.ts` | The BarberShop demo end to end (19 tests): public site, anonymous booking, the three demo logins, admin pages and CRUD, real-time updates, the barber and client portals, sessions |
 | `pharmacy.spec.ts` | The Pharmacy demo end to end (40 tests): the hero banner, navigation and day/night mode, search and filters, the About & Privacy page, cart and checkout (the WhatsApp hand-off), admin offers with image upload, categories, settings (read only), insights and CSV export, an admin change reaching the storefront on its next load (edge-cached reads, no push), sessions |
+| `mobile.spec.ts` | The portfolio on a phone — a Pixel 7 (Chromium, 412 px) and an iPhone 13 mini (WebKit, 375 px): nothing scrolls sideways, the header and cards fit with one card per row, the demo window is tall enough to use, and inside it each demo's own phone layout works — BarberShop's menu, booking flow, demo logins panel and admin dashboard; the Pharmacy's offers, floating cart, cart page and menu |
 
 A test marked `test.fail()` describes how the app *should* behave and fails
 today because of a known bug, named in its comment; Playwright counts it as
@@ -39,6 +40,12 @@ up.
   PHARMACY_API_URL=https://pharmacy-api.<domain> \
   npm run test:e2e
   ```
+
+`npm run test:e2e` runs the desktop specs, then the phone checks on each phone,
+as three separate Playwright runs (`test:e2e:desktop`, `test:e2e:mobile`). On
+Windows, a single run that switches from one phone project's browser to the
+other's left the first worker unable to stop, and Playwright waited five
+minutes for it after every test had passed.
 
 One spec: `npx playwright test e2e/pharmacy.spec.ts`. Traces and screenshots of
 failures land in `test-results/`.
