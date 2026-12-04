@@ -34,5 +34,16 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
 
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } }],
+  projects: [
+    {
+      name: "chromium",
+      testIgnore: /mobile\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
+    },
+    // Phones: the layout checks in mobile.spec.ts, on two engines and widths -
+    // a Pixel 7 (Chromium, 412 px) and an iPhone 13 mini (WebKit, 375 px, the
+    // narrowest screen still common).
+    { name: "mobile-chrome", testMatch: /mobile\.spec\.ts/, use: { ...devices["Pixel 7"] } },
+    { name: "mobile-safari", testMatch: /mobile\.spec\.ts/, use: { ...devices["iPhone 13 Mini"] } },
+  ],
 });

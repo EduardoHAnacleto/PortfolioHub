@@ -1,0 +1,48 @@
+name: CI
+
+# Lint, types and both builds on every pull request and push to main.
+#
+# The end-to-end suite (e2e/) is not run here: it drives the demos through the
+# hub, so it needs the whole portfolio up - the local-prod topology, or the
+# deployed site after a release (HUB_URL=https://<domain> npm run test:e2e).
+# Its TypeScript is still checked below.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Lint, types and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Same major as the Dockerfile's node:20-alpine.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - run: npm ci
+      - run: npm run lint
+      # Includes the end-to-end specs and playwright.config.ts.
+      - run: npx tsc --noEmit
+      - run: npm run build
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image that is deployed
+        run: docker build -t portfoliohub:ci .
