@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight } from "@/components/icons";
+import { ArrowUpRight, EmailIcon, GitHubIcon, LinkedInIcon } from "@/components/icons";
 import ScrollLink from "./ScrollLink";
 import { owner } from "@/config/site";
 
@@ -12,26 +12,67 @@ export default function Navbar() {
           <span className="text-zinc-100">.hub</span>
         </Link>
 
-        <nav className="flex items-center gap-4 sm:gap-6 text-sm text-zinc-400">
-          <ScrollLink href="#about" className="hover:text-zinc-100 transition-colors">
+        <nav className="flex items-center gap-3 sm:gap-6 text-sm text-zinc-400">
+          {/* Below 360px the logo and five links do not fit; About gives way, as its
+              section starts right under the hero anyway. */}
+          <ScrollLink
+            href="#about"
+            className="max-[359px]:hidden hover:text-zinc-100 transition-colors"
+          >
             About
           </ScrollLink>
           <ScrollLink href="#projects" className="hover:text-zinc-100 transition-colors">
             Projects
           </ScrollLink>
           {owner.githubUrl && (
-            <a
-              href={owner.githubUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1.5 hover:text-zinc-100 transition-colors"
-            >
-              GitHub
-              <ArrowUpRight className="w-3.5 h-3.5 text-zinc-600" />
-            </a>
+            <ProfileLink href={owner.githubUrl} label="GitHub" icon={<GitHubIcon />} />
+          )}
+          {owner.linkedinUrl && (
+            <ProfileLink href={owner.linkedinUrl} label="LinkedIn" icon={<LinkedInIcon />} />
+          )}
+          {owner.email && (
+            <ProfileLink
+              href={`mailto:${owner.email}`}
+              label="Email"
+              icon={<EmailIcon />}
+              title={owner.email}
+            />
           )}
         </nav>
       </div>
     </header>
+  );
+}
+
+/**
+ * A way to reach the owner: a profile elsewhere, in a new tab, or a mailto
+ * link, which opens the mail app instead and so gets no new-tab arrow. On a
+ * phone only the mark shows, as the names would not fit beside About and
+ * Projects; the name stays the link's accessible name at every width.
+ */
+function ProfileLink({
+  href,
+  label,
+  icon,
+  title,
+}: {
+  href: string;
+  label: string;
+  icon: React.ReactNode;
+  title?: string;
+}) {
+  const external = !href.startsWith("mailto:");
+
+  return (
+    <a
+      href={href}
+      title={title}
+      {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+      className="flex items-center gap-1.5 hover:text-zinc-100 transition-colors"
+    >
+      <span className="sm:hidden">{icon}</span>
+      <span className="sr-only sm:not-sr-only">{label}</span>
+      {external && <ArrowUpRight className="hidden sm:block w-3.5 h-3.5 text-zinc-600" />}
+    </a>
   );
 }

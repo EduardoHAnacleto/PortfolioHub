@@ -2,7 +2,7 @@
 
 Um hub central de portfólio onde recrutadores podem explorar, entender e **testar ao vivo** os projetos do desenvolvedor — tudo em um único lugar.
 
-> **Estado em 30/11/2026:** aplicação funcional, rodando localmente em Docker, com repositório público no GitHub. Os dois projetos com backend — **BarberShop** e **Pharmacy Storefront** — já têm versão de demo pronta (EF Core InMemory, seed com dados realistas, reset automático, logins públicos), cada uma em seu próprio repositório público, com screenshots no hub e rodando **ao vivo dentro do hub numa simulação local da topologia de produção** (`local-prod/`: um domínio, subdomínios, proxy no lugar do Tunnel). **Nada está implantado ainda**: o plano de hospedagem é EC2 x86 + Cloudflare (ver [Hosting](#hosting--ec2-x86--cloudflare)). Os projetos estão em duas categorias — **Em produção** (só link para o site real: Kulumi, e a farmácia quando lançar) e **Desenvolvimento & portfólio** (demos testáveis no hub) —, todas as demos abrem em inglês, e uma suíte E2E (`e2e/`) testa as duas demos através do hub. O conteúdo pessoal (nome, bio, contatos) e um dos projetos ainda são placeholders.
+> **Estado em 05/12/2026:** aplicação funcional, rodando localmente em Docker, com repositório público no GitHub. Os dois projetos com backend — **BarberShop** e **Pharmacy Storefront** — já têm versão de demo pronta (EF Core InMemory, seed com dados realistas, reset automático, logins públicos), cada uma em seu próprio repositório público, com screenshots no hub e rodando **ao vivo dentro do hub numa simulação local da topologia de produção** (`local-prod/`: um domínio, subdomínios, proxy no lugar do Tunnel). **Nada está implantado ainda**: o plano de hospedagem é EC2 x86 + Cloudflare (ver [Hosting](#hosting--ec2-x86--cloudflare)). Os projetos estão em duas categorias — **Em produção** (só link para o site real: a farmácia FarmaVilmo e o Kulumi) e **Desenvolvimento & portfólio** (demos testáveis no hub) —, todas as demos abrem em inglês, e uma suíte E2E (`e2e/`) testa as duas demos através do hub. O HospitalityApp aparece como projeto em desenvolvimento (só a ideia, sem demo). O conteúdo pessoal (nome, bio, contatos) ainda é placeholder.
 
 ---
 
@@ -112,7 +112,6 @@ Tudo que ainda precisa ser decidido fica no `.env`; o `.env.example` documenta c
 - **Identidade** (`NEXT_PUBLIC_OWNER_NAME`, `_ROLE`, `_BIO`, `_PHOTO`) — mostram placeholder visível enquanto vazias
 - **Links** (`NEXT_PUBLIC_OWNER_GITHUB_URL`, `_LINKEDIN_URL`, `_EMAIL`) — ficam ocultos enquanto vazios
 - **Deploy** (`NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_BARBERSHOP_LIVE_URL`, `NEXT_PUBLIC_PHARMACY_LIVE_URL`) — URL da demo vazia esconde a janela de demo
-- **Produção** (`NEXT_PUBLIC_PHARMACY_PRODUCTION_URL`) — o site real da farmácia quando lançar; vazio esconde o card dela em "In production"
 
 Pontos importantes:
 - Os valores são **gravados no HTML durante o build**. Depois de editar o `.env`, é preciso `docker compose up -d --build` — reiniciar o container não basta.
@@ -121,7 +120,7 @@ Pontos importantes:
 
 ## Adicionando um projeto
 
-1. Nova entrada em `src/data/projects.ts`: em `projects` se for uma demo testável no hub (`slug`, `name`, descrições, `stack`, `highlights`, `useCases`, `restrictions`, `media`, `githubUrl`), ou em `productionSites` se for um produto no ar que o hub só linka (`name`, `shortDescription`, `stack`, `url`, `thumbnail`)
+1. Nova entrada em `src/data/projects.ts`: em `projects` se for uma demo testável no hub (`slug`, `name`, descrições, `stack`, `highlights`, `useCases`, `restrictions`, `media`, `githubUrl`), ou em `productionSites` se for um produto no ar que o hub só linka (`name`, `shortDescription`, `stack`, `url`, `thumbnail`). Um projeto ainda sem demo entra em `projects` com `status: "in-development"`, que põe o selo "In development" no card e na página
 2. Mídia em `public/media/<slug>/` — GIFs são servidos sem reprocessamento para manter a animação
 3. URL da demo (`liveUrl`), que depende do deploy → chave nova no `.env` + leitura em `projectLinks` (`src/config/site.ts`)
 4. A demo precisa permitir o iframe do hub (ver requisitos em [Hosting](#hosting--ec2-x86--cloudflare))
@@ -228,7 +227,7 @@ Cada projeto com backend ganhou um **repositório de demo público**, separado d
 | Projeto | Stack | Link | Código |
 |---------|-------|------|--------|
 | Kulumi | .NET 9 (monolito modular) + Nuxt 3 + Expo, PostgreSQL, Redis | https://kulumi.app | privado |
-| Pharmacy Storefront (loja real) | Vue 3 + ASP.NET Core 9, MySQL 8.4, Cloudflare Pages + R2, Lightsail | ⏳ aparece quando `NEXT_PUBLIC_PHARMACY_PRODUCTION_URL` for preenchida | a loja: privado · o produto white-label: público |
+| Pharmacy Storefront (FarmaVilmo, loja real) | Vue 3 + ASP.NET Core 9, MySQL 8.4, Cloudflare Pages + R2, Lightsail | https://www.farmavilmo.com (também no botão "Production" da página da demo) | a loja: privado · o produto white-label: público |
 
 **Development & portfolio** — página com demo embedada e read-me.
 
@@ -237,9 +236,9 @@ Cada projeto com backend ganhou um **repositório de demo público**, separado d
 | BarberShop | Nuxt.js + .NET API (C#) | ✅ completo, 3 screenshots | ✅ local (topologia de produção) · ⏳ deploy | público — `BarberShop-Demo` |
 | Pharmacy Storefront (demo) | Vue 3 + ASP.NET Core 9 | ✅ completo, 3 screenshots | ✅ local (topologia de produção) · ⏳ deploy | público — `Pharmacy-System-Demo` |
 | PortfolioHub | Next.js | ✅ com galeria (4 screenshots + GIF) | — o hub não embeda a si mesmo | público |
-| Project Three | — | placeholder fictício | — | — |
+| HospitalityApp | .NET (monolito modular) + Nuxt + Expo, PostgreSQL, Redis | ✅ a ideia e como está sendo construído; selo "In development" | — ainda não há demo | privado |
 
-Project Three é uma entrada fictícia que existe para exercitar os estados da interface. É **conteúdo a substituir** (ou remover) em `src/data/projects.ts`, não configuração.
+HospitalityApp (`status: "in-development"`) ocupa a vaga do antigo placeholder Project Three: o card e a página mostram o selo "In development", e sem `liveUrl` a página não tem janela de demo. Quando houver demo, basta remover o `status` e preencher a demo.
 
 **Idioma:** todas as demos abrem em inglês, inclusive para um navegador em português (BarberShop: sem detecção de idioma no build de demo; Pharmacy: `VITE_ENABLED_LOCALES=en-NZ,pt-BR` no build e `Localization:EnabledLocales` igual na API — o mecanismo do próprio original). O seletor de idioma de cada app continua oferecendo PT.
 
@@ -258,12 +257,12 @@ Project Three é uma entrada fictícia que existe para exercitar os estados da i
 ## Próximos Passos
 
 1. ~~Escolher framework~~ → **Next.js**
-2. ~~Criar estrutura do projeto com Docker~~ → multi-stage, `standalone`, compose com healthcheck
+2. ~~Criar estrutura do projeto com Docker~~ → multi-stage, compose com healthcheck (hoje: export estático atrás do Caddy)
 3. ~~Implementar Home + página de projeto~~ → com demo embedada, read-me e galeria
 4. ~~Criar o perfil `Portfolio` no BarberShop~~ → InMemory + Redis pequeno, reset atômico, logins de demo
 5. ~~Publicar as demos~~ → `BarberShop-Demo` e `Pharmacy-System-Demo`, públicos (28/11/2026); Pharmacy entrou no hub no lugar do Project Two
-6. Preencher o `.env`: nome, cargo, bio, foto, LinkedIn, email
-7. ~~Screenshots do BarberShop e do Pharmacy~~ (30/11/2026); falta substituir ou remover o Project Three
+6. Preencher o `.env`: nome, cargo, bio, foto (GitHub, LinkedIn e email já preenchidos no `.env` local)
+7. ~~Screenshots do BarberShop e do Pharmacy~~ (30/11/2026); ~~Project Three~~ → HospitalityApp, em desenvolvimento (05/12/2026)
 8. Export estático do hub (`output: "export"`) para a Cloudflare
 9. Registrar o domínio e colocar o DNS na Cloudflare
 10. EC2 x86 (`t3.micro`/`t3a.micro`): Docker, swap de 1 GB, `.env` com as chaves JWT, `docker compose pull` + `up -d` só das APIs (e do Redis do BarberShop), `cloudflared` com os dois hostnames de API
