@@ -16,8 +16,9 @@ API URLs baked into the static builds, real-time updates, sign-in sessions.
 A test marked `test.fail()` describes how the app *should* behave and fails
 today because of a known bug, named in its comment; Playwright counts it as
 passing while it keeps failing, and flags it as soon as the bug is fixed —
-then remove the mark. The pharmacy spec has seven of them, each with a `// BUG:`
-comment that names the cause.
+then remove the mark. There are none today: the seven the pharmacy spec had
+were fixed in Pharmacy-System#12, and their tests now guard against each one
+coming back.
 
 ## Run
 

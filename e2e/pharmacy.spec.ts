@@ -56,8 +56,9 @@ import {
 // storefront's next read — possibly a browser-cached copy up to 15 s old. Tests
 // that look for a change on the storefront poll for it (expectOnStorefront).
 //
-// Tests marked test.fail() describe what the demo should do and currently does
-// not; each one names the bug. Remove the mark once the bug is fixed.
+// A test marked test.fail() would describe what the demo should do and does
+// not yet, naming the bug; remove the mark once it is fixed. The seven this spec
+// had were fixed in Pharmacy-System#12, and their comments say what each guards.
 
 // Bootstrap turns on smooth scrolling unless the visitor prefers reduced motion;
 // instant scrolls keep clicks inside the frame on target. (The demo's card hover
@@ -293,13 +294,11 @@ test.describe("storefront in the hub", () => {
     await expect(clear).toHaveCount(0);
   });
 
-  // BUG (demo only): the search is case-sensitive. PromotionService.ApplyFilter
-  // uses Name.Contains(term), which EF Core InMemory — the Portfolio database —
-  // runs as an ordinal comparison (MySQL's collation hides it in production).
-  // Typing "vitamin" finds nothing while "Vitamin" finds two offers.
+  // Was a bug in the demo only: EF Core InMemory — the Portfolio database —
+  // compares ordinally, so "vitamin" found nothing while "Vitamin" found two
+  // offers. PromotionService.ApplyFilter compares lower-cased since
+  // Pharmacy-System#12.
   test("search ignores letter case", async ({ page }) => {
-    test.fail(true, "Storefront search is case-sensitive in the demo (InMemory Contains)");
-
     const { frame } = await openDemo(page, "pharmacy");
     await expectGridToMatch(page, frame, {});
 
@@ -471,14 +470,11 @@ test.describe("storefront in the hub", () => {
     }
   });
 
-  // BUG: ContactInfo.vue closes the shop on every holiday Nager.Date lists for
-  // the country, including other regions' anniversary days (global: false,
-  // counties: [...]). On Monday 30 Nov 2026 — Chatham Islands and Westland
-  // Anniversary Day — the Wellington shop reads "Closed now" all day; the same
-  // happens on ten other regional days a year (Auckland, Canterbury, Otago...).
+  // Nager.Date lists every region's anniversary day for the country (global:
+  // false, counties: [...]). Until Pharmacy-System#12 the contact page closed the
+  // shop on all of them: on Monday 30 Nov 2026 — Chatham Islands and Westland
+  // Anniversary Day — the Wellington shop read "Closed now" all day.
   test("contact page: another region's anniversary day does not close the shop", async ({ page }) => {
-    test.fail(true, "Contact page treats other regions' anniversary days as closures");
-
     await openDemo(page, "pharmacy");
     const settings = await storeSettings(page);
 
@@ -801,13 +797,10 @@ test.describe.serial("cart and checkout", () => {
     expect(whatsAppRequests).toEqual([]);
   });
 
-  // BUG: the cart comes back after the order. finishOrder() calls
-  // cart.clearCart(), which empties the store but never writes localStorage, and
-  // CartView reloads the cart from localStorage on mount — so the ordered items
-  // reappear the moment the shopper opens the cart (and survive a reload for 24 h).
+  // Until Pharmacy-System#12, cart.clearCart() emptied the store but left the
+  // copy in localStorage, and CartView reloads from it on mount — so the ordered
+  // items came back the moment the shopper opened the cart.
   test("the cart is empty after the order", async () => {
-    test.fail(true, "clearCart() does not persist, so the ordered cart reappears");
-
     await goTo(frame, "Cart");
     await expect(frame.getByText("Your cart is empty.")).toBeVisible({ timeout: 5_000 });
   });
@@ -946,9 +939,9 @@ test.describe.serial("admin, through the demo account", () => {
   }
 
   /**
-   * Re-opens the admin until its category list satisfies `check`. The list is
-   * re-read through an edge-cacheable endpoint (see the BUG on the category
-   * test below), so after a change it catches up within the browser's 15 s.
+   * Re-opens the admin until its category list satisfies `check`. The admin
+   * reads its own, uncached GET /categories, so the first visit should already
+   * show a change; the poll is a margin, not a wait for a cache.
    */
   async function expectCategoryList(check: (names: string[]) => boolean, message: string) {
     await expect
@@ -1095,12 +1088,9 @@ test.describe.serial("admin, through the demo account", () => {
     }
   });
 
-  // BUG: types/itemPromotion.ts maps statuses to Portuguese labels
-  // (STATUS_LABELS: "Ativa", "Agendada", "Rascunho", "Expirada"), bypassing i18n,
-  // so the English admin shows Portuguese in its Status column.
+  // Until Pharmacy-System#12 the labels were a Portuguese table outside i18n
+  // (STATUS_LABELS), so the English admin read "Ativa" and "Rascunho".
   test("the offers table shows each status in English", async () => {
-    test.fail(true, "STATUS_LABELS are Portuguese, outside i18n");
-
     const { body: all } = await api<Offer[]>(page, "pharmacy", "/api/v1/item-promotions/all");
     await expect(offersCard().locator("tbody tr td:nth-child(4) .badge")).toHaveText(
       all.map((o) => o.status),
@@ -1305,19 +1295,13 @@ test.describe.serial("admin, through the demo account", () => {
     await expectImageLoaded(offerCard(shopperFrame, reactivated.id).getByRole("img"));
   });
 
-  // BUG (new): the admin screens read their lists through the storefront's
-  // edge-cacheable endpoints. GET /item-promotions/all (the offers table) and
-  // GET /item-promotions/categories/all (the categories card and the offer
-  // form's select) answer "Cache-Control: public, max-age=15, s-maxage=45"
-  // since 36d89bd, and AdminView re-reads them each time the screen opens and
-  // after each category change. Within 15 s the browser answers from its copy —
-  // up to a minute behind Cloudflare in production. Seen here: an offer archived
-  // in the admin is back in "Offers", still "Ativa", when the shopkeeper returns
-  // to the screen; a category just added is missing from the list (and the
-  // select) until a later visit, and a rename or delete shows the old state.
+  // The lists the admin edits must never come from a cache. From 36d89bd until
+  // Pharmacy-System#12 the offers table read GET /item-promotions/all and the
+  // categories GET /item-promotions/categories/all, both edge-cacheable
+  // ("public, max-age=15, s-maxage=45"): an offer archived a moment before was
+  // back in "Offers", still active, when the shopkeeper returned to the screen,
+  // and a category just added was missing from the list and the select.
   test("an offer archived in the admin stays out of its list when the admin is opened again", async () => {
-    test.fail(true, "The admin's offer list is an edge-cacheable read: re-opened within 15 s it is the browser's stale copy");
-
     const category = (await categories(page)).find((c) => !c.name.includes(" e2e "))!;
     const name = unique("Stale");
     const { status, body: stale } = await createOffer(page, token(), {
@@ -1332,8 +1316,8 @@ test.describe.serial("admin, through the demo account", () => {
     expect(status).toBe(201);
     createdOffers.push(stale.id);
 
-    // The list as the admin screen would read it right now, new offer included.
-    expect((await refetch(page, "/api/v1/item-promotions/all")).cacheControl).toBe(PUBLIC_READ_CACHE);
+    // The list as the admin screen reads it: never stored.
+    expect((await refetch(page, "/api/v1/item-promotions/all")).cacheControl).toBe("no-store");
     await reopenAdmin();
     const row = offersCard().locator("tbody tr").filter({ hasText: name });
     await expect(row).toHaveCount(1);
@@ -1546,24 +1530,22 @@ test.describe.serial("admin, through the demo account", () => {
 
   // ---------------------------------------------------------------- categories
 
-  // BUG: the same cause as "an offer archived in the admin stays out of its
-  // list" above — AdminView reloads its categories from the edge-cacheable
-  // GET /item-promotions/categories/all right after the POST, and the browser
-  // answers that from the copy it read moments before.
+  // The same cause as "an offer archived in the admin stays out of its list"
+  // above: AdminView re-reads its categories straight after the POST, and read
+  // the storefront's cached list until Pharmacy-System#12. It reads the admin's
+  // own GET /categories now, never stored.
   test("a category added in the admin shows in its list at once", async () => {
-    test.fail(true, "The admin re-reads its categories from an edge-cacheable read: a new one is missing for up to 15 s");
-
     await reopenAdmin();
-    // The list as the admin screen would read it right now.
-    expect((await refetch(page, "/api/v1/item-promotions/categories/all")).cacheControl).toBe(PUBLIC_READ_CACHE);
 
     const name = unique("Cat");
     const section = card(frame, "Categories");
     await section.getByLabel("New category").fill(name);
 
     const added = page.waitForResponse((r) => r.url() === `${PHARMACY_API}/api/v1/categories` && r.request().method() === "POST");
+    const reread = page.waitForResponse((r) => r.url() === `${PHARMACY_API}/api/v1/categories` && r.request().method() === "GET");
     await click(section.getByRole("button", { name: "Add" }));
     const response = await added;
+    expect((await reread).headers()["cache-control"]).toBe("no-store");
     expect(response.status()).toBe(201);
     const created = (await response.json()) as Category;
     createdCategories.push(created.id);
@@ -1581,7 +1563,7 @@ test.describe.serial("admin, through the demo account", () => {
   });
 
   test("categories: create, rename and delete one's own; a taken name is refused in English", async () => {
-    // Each change is looked for on a later visit to the admin (the BUG above).
+    // Each change is also looked for on a later visit to the admin.
     test.setTimeout(180_000);
     await openAdmin();
 
@@ -1766,13 +1748,10 @@ test.describe.serial("admin, through the demo account", () => {
 
   // ---------------------------------------------------------------- session
 
-  // BUG: after a reload the session is only restored when an admin route is
-  // opened (router guard). Nothing restores it at start-up, so the navbar says
-  // "Log in" although the refresh cookie is valid, and "Log in" leads to the
-  // sign-in form — another sign-in, against a rate-limited endpoint.
+  // Until Pharmacy-System#12 only the admin routes' guard restored the session,
+  // so after a reload the navbar said "Log in" although the refresh cookie was
+  // valid, and "Log in" led to another sign-in, against a rate-limited endpoint.
   test("after a reload of the hub, the demo's navbar still offers Admin", async () => {
-    test.fail(true, "The session is not restored on start-up; the navbar shows Log in");
-
     await reloadHub(page);
     await expect(nav(frame).getByRole("link", { name: "Home" })).toBeVisible();
     await expect(nav(frame).getByRole("link", { name: "Admin", exact: true })).toBeVisible({ timeout: 5_000 });
