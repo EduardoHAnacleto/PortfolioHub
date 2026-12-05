@@ -1,48 +1,122 @@
 name: CI
 
-# Lint, types and both builds on every pull request and push to main.
+# Pull requests, and every push to main through release.yml, which calls this
+# before it deploys anything. Not on push to main itself: release.yml runs it
+# there, and a second copy would only race the first.
 #
-# The end-to-end suite (e2e/) is not run here: it drives the demos through the
-# hub, so it needs the whole portfolio up - the local-prod topology, or the
-# deployed site after a release (HUB_URL=https://<domain> npm run test:e2e).
-# Its TypeScript is still checked below.
-
+#   build  lint, types (the end-to-end specs included) and the static export
+#   hub    the Docker image of that export, driven by every end-to-end test that
+#          needs only the hub, on a desktop and on two phones
+#
+# The tests tagged @demos drive the demos through the hub, so they need the
+# whole portfolio up: locally the local-prod/ topology, in production the
+# E2E (production) workflow.
 on:
   pull_request:
-    branches: [main]
-  push:
-    branches: [main]
+  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
+# Superseded runs of a pull request are cancelled; a release's never are. The
+# group names the calling workflow too, so a release's CI does not share a
+# group with - and get cancelled by - a pull request's.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Every action is pinned to a full commit SHA, its release in the comment - the
+# same releases as Pharmacy-System's workflows. A tag can be moved to other
+# code after the fact; a SHA cannot.
 jobs:
   build:
     name: Lint, types and build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-
-      # Same major as the Dockerfile's node:20-alpine.
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: "20"
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
           cache: npm
 
       - run: npm ci
       - run: npm run lint
-      # Includes the end-to-end specs and playwright.config.ts.
       - run: npx tsc --noEmit
       - run: npm run build
 
-  docker:
-    name: Docker image
-    runs-on: ubuntu-latest
+      # What Cloudflare Pages will be handed: the pages, the 404 page and the
+      # headers file, which Next copies from public/.
+      - name: Check the export
+        run: |
+          for file in index.html 404.html projects/barbershop.html _headers; do
+            test -f "out/$file" || { echo "::error::out/$file is missing from the export"; exit 1; }
+          done
+
+  hub:
+    name: Hub end to end
+    # Pinned, unlike the other jobs: this one installs browsers plus their OS
+    # packages, and Playwright supports a fixed list of distributions
+    # (Pharmacy-System's CI met it when ubuntu-latest moved to 26.04). Move this
+    # together with a Playwright upgrade.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      CI: "true"
+      HUB_URL: http://localhost:3010
     steps:
-      - uses: actions/checkout@v4
-      - name: Build the image that is deployed
-        run: docker build -t portfoliohub:ci .
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+
+      # Stand-ins, not the owner's details: the tests check each link's shape,
+      # not its address. No demo URLs, so no project page embeds anything.
+      - name: Write the build's .env
+        run: |
+          cat > .env <<'EOF'
+          NEXT_PUBLIC_SITE_URL=http://localhost:3010
+          NEXT_PUBLIC_OWNER_GITHUB_URL=https://github.com/example
+          NEXT_PUBLIC_OWNER_LINKEDIN_URL=https://www.linkedin.com/in/example
+          NEXT_PUBLIC_OWNER_EMAIL=hello@example.com
+          EOF
+
+      # The image docker compose runs locally: the export behind Caddy, which
+      # serves it the way Pages does (clean URLs, 404.html, the same headers).
+      - name: Build and start the image
+        run: |
+          docker build -t portfoliohub:ci .
+          docker run -d --name portfoliohub -p 3010:3000 portfoliohub:ci
+          for attempt in $(seq 1 30); do
+            curl -fsS -o /dev/null "$HUB_URL" && exit 0
+            sleep 1
+          done
+          docker logs portfoliohub
+          echo "::error::the hub did not answer on $HUB_URL"
+          exit 1
+
+      - run: npm ci
+
+      # Chromium for the desktop and the Pixel 7, WebKit for the iPhone.
+      - name: Install browsers
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: Run
+        run: npm run test:e2e:hub
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

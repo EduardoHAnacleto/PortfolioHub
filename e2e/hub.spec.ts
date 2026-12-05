@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 import { demoHosts, openDemo } from "./support/hub";
 
 // The hub itself: how projects are grouped, where each one leads, and that the
-// two demos are live inside it.
+// two demos are live inside it. Tests tagged @demos need the demos up; the rest
+// run against the hub alone, as CI does (npm run test:e2e:hub).
 
 /** The live products, in the order they are shown, and the real site each one opens. */
 const liveProducts = {
@@ -38,6 +39,25 @@ test.describe("header", () => {
       expect(Math.abs(left.y - right.y), "on the same line").toBeLessThan(2);
       expect(left.x + left.width, "in the order GitHub, LinkedIn, Email").toBeLessThan(right.x);
     }
+  });
+});
+
+test.describe("serving", () => {
+  // public/_headers on Cloudflare Pages, docker/Caddyfile locally and in CI.
+  test("sends its security headers, and nothing may frame it", async ({ page }) => {
+    const headers = (await page.goto("/"))!.headers();
+
+    expect(headers["x-content-type-options"]).toBe("nosniff");
+    expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
+    expect(headers["x-frame-options"]).toBe("DENY");
+  });
+
+  test("an unknown address gets the hub's 404 page, with a 404", async ({ page }) => {
+    const response = await page.goto("/no-such-page");
+
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading", { name: "This page doesn't exist" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Back to the hub/ })).toHaveAttribute("href", "/");
   });
 });
 
@@ -126,7 +146,7 @@ test.describe("project grid", () => {
 
 for (const slug of ["barbershop", "pharmacy"] as const) {
   test.describe(`${slug} project page`, () => {
-    test("embeds the demo, live, from its own subdomain", async ({ page }) => {
+    test("embeds the demo, live, from its own subdomain", { tag: "@demos" }, async ({ page }) => {
       const documentResponse = page.waitForResponse(
         (r) => demoHosts[slug].site.test(r.url()) && r.request().resourceType() === "document",
       );
@@ -154,7 +174,7 @@ for (const slug of ["barbershop", "pharmacy"] as const) {
   });
 }
 
-test.describe("language", () => {
+test.describe("language", { tag: "@demos" }, () => {
   // Every demo opens in English, also for a visitor whose browser prefers
   // Portuguese (the original shops are Brazilian, and both apps speak PT).
   test.use({ locale: "pt-BR" });

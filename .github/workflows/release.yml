@@ -1,0 +1,37 @@
+name: Release
+
+# Every push to main: CI, then the deploy - main is what runs in production.
+#
+#   ci ──▶ deploy (deploy.yml: Cloudflare Pages, then a smoke test of the live site)
+#
+# The deploy key lives in the `production` environment, which only deploy.yml's
+# jobs open.
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+# Releases queue rather than cancel each other: a deploy stopped halfway is
+# worse than one that waits its turn.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  deploy:
+    name: Deploy
+    needs: ci
+    uses: ./.github/workflows/deploy.yml
+    with:
+      sha: ${{ github.sha }}
+    secrets: inherit
+    permissions:
+      contents: read
+      deployments: write

@@ -69,7 +69,10 @@ Landing Page
 | UI | React 19, TypeScript 5 |
 | Estilização | Tailwind CSS 3.4 |
 | Design | Dark/Tech — fundo `zinc-950`, acento verde neon `#00ff88`, fontes Geist / Geist Mono |
-| Container (local) | Docker multi-stage sobre `node:20-alpine`, saída `standalone` (imagem ~275MB) |
+| Build | Export estático (`output: "export"`) em `out/` — sem servidor em produção |
+| Hospedagem | Cloudflare Pages (cabeçalhos em `public/_headers`) |
+| Container (local) | Docker multi-stage: build em `node:22-alpine`, servido por `caddy:2.10-alpine` igual ao Pages — rotas limpas, `404.html`, mesmos cabeçalhos (`docker/Caddyfile`); imagem ~90MB |
+| CI/CD | GitHub Actions — ver [CI/CD](#cicd) |
 
 > Next.js escolhido sobre Nuxt.js por peso no mercado de AU/NZ (React dominante em vagas). Vue/Nuxt já está demonstrado no BarberShop.
 
@@ -178,11 +181,52 @@ Somando `cloudflared`, Docker e o sistema, cabe em 1 GB. Criar 1 GB de swap como
 | EC2 — Pharmacy API | `JWT_SIGNING_KEY`, `DEMO_API_PUBLIC_URL=https://pharmacy-api.<domínio>` (também base das URLs de imagem), `DEMO_CORS_ALLOWED_ORIGINS=https://pharmacy.<domínio>`, `DEMO_CLIENT_IP_HEADER=CF-Connecting-IP` |
 | Cloudflare — front BarberShop | Root `frontend`, build `npx -y npm@11.13.0 ci && npm run generate:demo`, saída `.output/public`; `SKIP_DEPENDENCY_INSTALL=1` (o lockfile exige npm 11 e a imagem da Cloudflare traz npm 10), `NODE_VERSION=22`, `NUXT_PUBLIC_API_BASE=https://barbershop-api.<domínio>`, `DEMO_FRAME_ANCESTORS='self' https://<domínio>` |
 | Cloudflare — front Pharmacy | Cloudflare Pages, como a loja real: `npm run build` em `frontend/` e `npx wrangler pages deploy dist --project-name pharmacy-demo`; `VITE_DEMO_MODE=true`, `VITE_API_BASE_URL=https://pharmacy-api.<domínio>`, `VITE_ENABLED_LOCALES=en-NZ,pt-BR`, `DEMO_FRAME_ANCESTORS='self' https://<domínio>` |
-| Cloudflare — PortfolioHub | `NEXT_PUBLIC_SITE_URL=https://<domínio>`, `NEXT_PUBLIC_BARBERSHOP_LIVE_URL=https://barbershop.<domínio>`, `NEXT_PUBLIC_PHARMACY_LIVE_URL=https://pharmacy.<domínio>` |
+| Cloudflare — PortfolioHub | Deploy pelo GitHub Actions (`deploy.yml`), com variáveis do repositório no lugar do `.env` — lista em [CI/CD](#cicd) |
 
 As chaves JWT ficam só no `.env` do servidor (fora do git), uma por API: se as duas compartilhassem a mesma chave, um token emitido por uma seria aceito pela outra.
 
-> **Pendente no hub:** hoje ele roda como servidor Node (`output: "standalone"`). Para a Cloudflare precisa virar export estático (`output: "export"`). Nada impede: todas as páginas já são geradas no build, não há rotas de API, e as imagens já são servidas sem otimização.
+> **Hub já em export estático (05/12/2026):** `output: "export"` gera `out/`, que o `deploy.yml` publica no Pages. Rota desconhecida cai no `404.html` com status 404 (`dynamicParams = false` em `/projects/[slug]`), e os cabeçalhos que o Next não pode mais mandar ficam em `public/_headers`.
+
+---
+
+## CI/CD
+
+Mesmo desenho do Pharmacy-System: `release.yml` encadeia CI e deploy a cada push em `main`, o deploy é um workflow reutilizável que também roda à mão (rollback) e fica **pulado, não falho,** enquanto a Cloudflare não estiver configurada. Toda action está fixada por SHA, nas mesmas versões dos workflows do Pharmacy-System.
+
+```
+pull request ──▶ ci.yml
+push em main ──▶ release.yml: ci.yml ──▶ deploy.yml: Cloudflare Pages ──▶ smoke test no site no ar
+à mão ─────────▶ deploy.yml (commit de main → rollback) · e2e-production.yml (suíte completa)
+```
+
+| Workflow | Quando | O que faz |
+|----------|--------|-----------|
+| `ci.yml` | todo PR; chamado pelo release | **build**: lint, tipos (inclusive os specs E2E), export estático e checagem de que `out/` tem as páginas, o 404 e o `_headers`. **hub**: constrói a imagem Docker (o export atrás do Caddy) e roda `npm run test:e2e:hub` — todo teste E2E que não depende das demos — no desktop, no Pixel 7 e no iPhone 13 mini. Valores de exemplo (`example.com`) no `.env` do build, nunca os dados reais |
+| `release.yml` | push em `main` | CI e, se passar, deploy. Releases entram em fila, nunca se cancelam |
+| `deploy.yml` | chamado pelo release; ou à mão com o SHA de um commit de `main` | Build com as variáveis do repositório, `wrangler pages deploy` na branch de produção, confere que o site responde e roda o smoke test (`test:e2e:hub`) contra o site no ar — cabeçalhos da Cloudflare incluídos. Rodar com um commit antigo **é o rollback** |
+| `e2e-production.yml` | à mão | A suíte inteira (hub + demos, `npm run test:e2e`) contra produção. Fora do release porque entra nas demos e mexe nos dados delas (cada teste apaga o que criou, e as demos resetam a cada 6 h), e as demos têm deploy próprio |
+
+**Testes que precisam das demos** levam a tag `@demos` (`barbershop.spec.ts` e `pharmacy.spec.ts` inteiros, mais o embed e o idioma em `hub.spec.ts` e as demos no celular em `mobile.spec.ts`). `npm run test:e2e:hub` roda o resto: grupos, links, páginas de projeto, cabeçalho, 404 e cabeçalhos de segurança.
+
+**Configuração única (antes do primeiro deploy)**
+
+1. Domínio com DNS na Cloudflare (Próximos Passos, item 9).
+2. Projeto do Pages, tipo Direct Upload: `npx wrangler pages project create` (nome, ex. `portfoliohub`; branch de produção `main`). Em *Custom domains*, ligar o domínio raiz.
+3. Token da Cloudflare: *Account API tokens → Create Token → Custom token*, permissão **Account · Cloudflare Pages · Edit** e nada mais.
+4. GitHub → *Settings → Environments*: criar `production` (de preferência restrito à branch `main`) com o secret `CLOUDFLARE_API_TOKEN`.
+5. GitHub → *Settings → Secrets and variables → Actions → Variables* (do repositório). Todas são públicas por natureza — vão parar no HTML:
+
+| Variável | Valor |
+|----------|-------|
+| `CLOUDFLARE_ACCOUNT_ID` | ID da conta Cloudflare |
+| `SITE_URL` | `https://<domínio>` — https, sem barra no fim |
+| `BARBERSHOP_LIVE_URL` / `PHARMACY_LIVE_URL` | `https://barbershop.<domínio>` / `https://pharmacy.<domínio>` |
+| `OWNER_NAME`, `OWNER_ROLE`, `OWNER_BIO`, `OWNER_PHOTO` | Identidade (vazias mostram placeholder) |
+| `OWNER_GITHUB_URL`, `OWNER_LINKEDIN_URL`, `OWNER_EMAIL` | Os três links do cabeçalho — o smoke test exige os três |
+| `BARBERSHOP_API_URL` / `PHARMACY_API_URL` | Só para o `e2e-production.yml`: `https://barbershop-api.<domínio>` / `https://pharmacy-api.<domínio>` |
+| `PAGES_PROJECT` | Nome do projeto do Pages. **É o interruptor do deploy: definir por último** |
+
+O `.env` local continua sendo só para rodar na máquina; o deploy não lê o `.env`, lê essas variáveis.
 
 ---
 
@@ -261,12 +305,12 @@ HospitalityApp (`status: "in-development"`) ocupa a vaga do antigo placeholder P
 3. ~~Implementar Home + página de projeto~~ → com demo embedada, read-me e galeria
 4. ~~Criar o perfil `Portfolio` no BarberShop~~ → InMemory + Redis pequeno, reset atômico, logins de demo
 5. ~~Publicar as demos~~ → `BarberShop-Demo` e `Pharmacy-System-Demo`, públicos (28/11/2026); Pharmacy entrou no hub no lugar do Project Two
-6. Preencher o `.env`: nome, cargo, bio, foto (GitHub, LinkedIn e email já preenchidos no `.env` local)
+6. Preencher o `.env`: nome, cargo, bio, foto (GitHub, LinkedIn e email já preenchidos no `.env` local — repetir no do deploy)
 7. ~~Screenshots do BarberShop e do Pharmacy~~ (30/11/2026); ~~Project Three~~ → HospitalityApp, em desenvolvimento (05/12/2026)
-8. Export estático do hub (`output: "export"`) para a Cloudflare
+8. ~~Export estático do hub~~ e ~~CI/CD~~ (05/12/2026) → falta só a configuração única da Cloudflare e do GitHub, em [CI/CD](#cicd)
 9. Registrar o domínio e colocar o DNS na Cloudflare
 10. EC2 x86 (`t3.micro`/`t3a.micro`): Docker, swap de 1 GB, `.env` com as chaves JWT, `docker compose pull` + `up -d` só das APIs (e do Redis do BarberShop), `cloudflared` com os dois hostnames de API
-11. Cloudflare: três projetos estáticos (hub, front BarberShop, front Pharmacy) com as variáveis da tabela acima e os subdomínios
+11. Cloudflare: três projetos estáticos (hub, front BarberShop, front Pharmacy) com as variáveis da tabela acima e os subdomínios — o do hub com deploy pelo `deploy.yml`
 12. Validar em produção: iframe, logins, cookies e o reset de 6 h
 13. Iterar design e adicionar mais projetos
 
