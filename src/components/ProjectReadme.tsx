@@ -1,4 +1,5 @@
 import MediaGallery from "./MediaGallery";
+import { InDevelopmentBadge } from "./ProjectCard";
 import type { Project } from "@/data/projects";
 import { ArrowUpRight } from "@/components/icons";
 
@@ -11,7 +12,10 @@ export default function ProjectReadme({ project }: { project: Project }) {
       {/* Overview */}
       <section>
         <Kicker>Read me</Kicker>
-        <h2 className="text-3xl font-bold text-zinc-100 mb-4">{project.name}</h2>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4">
+          <h2 className="text-3xl font-bold text-zinc-100">{project.name}</h2>
+          {project.status === "in-development" && <InDevelopmentBadge />}
+        </div>
         <p className="text-zinc-400 leading-relaxed max-w-3xl">{project.description}</p>
       </section>
 

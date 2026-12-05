@@ -1,5 +1,8 @@
 import { projectLinks } from "@/config/site";
 
+/** The real pharmacy the storefront runs for: reached from its demo and from "In production". */
+const farmaVilmoUrl = "https://www.farmavilmo.com";
+
 export type ProjectMedia =
   | { type: "image"; src: string; alt: string; width: number; height: number; caption?: string }
   | { type: "gif"; src: string; alt: string; width: number; height: number; caption?: string }
@@ -11,6 +14,12 @@ export interface Project {
   shortDescription: string;
   description: string;
   stack: string[];
+
+  /**
+   * A project still being built, with no demo yet: its card and its page say so,
+   * so the missing demo reads as a stage, not as something broken.
+   */
+  status?: "in-development";
 
   /** Card image. Falls back to the first gallery image, then to a placeholder. */
   thumbnail?: string;
@@ -99,7 +108,7 @@ export const projects: Project[] = [
     stack: ["Vue.js", "TypeScript", ".NET", "C#", "EF Core", "MySQL", "Cloudflare", "Docker"],
     githubUrl: "https://github.com/EduardoHAnacleto/Pharmacy-System-Demo",
     liveUrl: projectLinks.pharmacy.liveUrl,
-    productionUrl: projectLinks.pharmacy.productionUrl,
+    productionUrl: farmaVilmoUrl,
     thumbnail: "/media/pharmacy/storefront.png",
     highlights: [
       "Privacy by construction: customer details stay in the visitor's browser and the WhatsApp message, and a test fails the build if the data model gains a column for them",
@@ -215,13 +224,44 @@ export const projects: Project[] = [
     ],
   },
   {
-    slug: "project-three",
-    name: "Project Three",
-    shortDescription: "Placeholder — replace with your third project description.",
+    slug: "hospitalityapp",
+    name: "HospitalityApp",
+    status: "in-development",
+    shortDescription:
+      "Workforce platform for a hospitality staffing business in New Zealand: casual staff rostered to events, attendance and invoicing, on the web and on phones.",
     description:
-      "This is a placeholder for a third portfolio project. Replace with the real project name, description, stack, and URLs.",
-    stack: ["Next.js", "TypeScript", "Tailwind CSS", "Prisma"],
-    githubUrl: "https://github.com/placeholder/project-three",
+      "A bespoke workforce platform for a hospitality staffing business in New Zealand, now being built. The business keeps its own pool of casual staff and rosters them to catering and banquet events, and the platform covers that cycle end to end: recruiting and onboarding workers with their credentials and right to work, clients ordering staff for an event, inviting and confirming a team that is legally eligible for every shift, attendance recorded twice — by the worker and by the client — and reconciled, then pay and an invoice per rostered hour. Its three audiences — the business's own staff, its clients and its workers — each have their own area, on a Nuxt website and in an Expo app for Android and iOS. Behind them, a .NET modular monolith runs as three API hosts, one per audience, and a Jobs host for background work, over PostgreSQL and Redis. The source is private; this page describes the idea and how it is being built.",
+    stack: [
+      ".NET",
+      "C#",
+      "Nuxt.js",
+      "Expo",
+      "Vue.js",
+      "React Native",
+      "TypeScript",
+      "PostgreSQL",
+      "Redis",
+      "SignalR",
+      "AWS",
+      "Cloudflare",
+    ],
+    sourcePrivate: true,
+    highlights: [
+      "A modular monolith: one PostgreSQL schema per module, and architecture tests that fail when one module reaches into another's internals",
+      "One API host per audience plus a Jobs host, so a crash or a bad deploy of one leaves the others serving; live updates over SignalR with a Redis backplane",
+      "Every feature ships on the web (Nuxt) and on phones (Expo), sharing framework-agnostic TypeScript packages",
+      "Attendance that keeps working offline on the phone: its local store and offline queue are built in the first milestone, not discovered late",
+      "A quality gate on every push: tests with 95% coverage, mutation testing of the domain with no surviving mutants, licence and vulnerability checks",
+    ],
+    useCases: [
+      "A staffing business rostering its casual staff to catering and banquet events",
+      "A client ordering staff for an event and confirming who actually worked",
+      "A worker accepting shifts, checking in and seeing the pay from a phone",
+    ],
+    restrictions: [
+      "In development: the foundations are in place and the first features are being built, so there is no demo to test yet",
+      "The source is private, as the platform is being built for one business",
+    ],
   },
 ];
 
@@ -242,14 +282,6 @@ export interface ProductionSite {
 
 export const productionSites: ProductionSite[] = [
   {
-    slug: "pharmacy",
-    name: "Pharmacy Storefront",
-    shortDescription:
-      "The live storefront of a real pharmacy: offers, cart and ordering over WhatsApp. Its demo is under Development & portfolio.",
-    stack: ["Vue.js", "TypeScript", ".NET", "C#", "MySQL", "Cloudflare", "Docker"],
-    url: projectLinks.pharmacy.productionUrl,
-  },
-  {
     slug: "kulumi",
     name: "Kulumi",
     shortDescription:
@@ -257,5 +289,14 @@ export const productionSites: ProductionSite[] = [
     stack: ["Nuxt.js", "Vue.js", ".NET", "C#", "PostgreSQL", "Redis", "Expo", "Cloudflare"],
     url: "https://kulumi.app",
     thumbnail: "/media/kulumi/home.png",
+  },
+  {
+    slug: "pharmacy",
+    name: "Pharmacy Storefront",
+    shortDescription:
+      "The live storefront of FarmaVilmo, a pharmacy in Brazil: offers, cart and ordering over WhatsApp. Its demo is under Development & portfolio.",
+    stack: ["Vue.js", "TypeScript", ".NET", "C#", "MySQL", "Cloudflare", "Docker"],
+    url: farmaVilmoUrl,
+    thumbnail: "/media/farmavilmo/home.png",
   },
 ];

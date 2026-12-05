@@ -4,8 +4,45 @@ import { demoHosts, openDemo } from "./support/hub";
 // The hub itself: how projects are grouped, where each one leads, and that the
 // two demos are live inside it.
 
+/** The live products, in the order they are shown, and the real site each one opens. */
+const liveProducts = {
+  Kulumi: "https://kulumi.app",
+  "Pharmacy Storefront": "https://www.farmavilmo.com",
+} as const;
+
+test.describe("header", () => {
+  test("links to GitHub and LinkedIn in a new tab, and to the email, side by side", async ({ page }) => {
+    await page.goto("/");
+    const header = page.getByRole("banner");
+
+    const github = header.getByRole("link", { name: "GitHub" });
+    const linkedin = header.getByRole("link", { name: "LinkedIn" });
+    await expect(github).toHaveAttribute("href", /^https:\/\/github\.com\/[^/]+$/);
+    await expect(linkedin).toHaveAttribute("href", /^https:\/\/(www\.)?linkedin\.com\/in\/[^/]+\/?$/);
+    for (const link of [github, linkedin]) {
+      await expect(link).toBeVisible();
+      await expect(link).toHaveAttribute("target", "_blank");
+      await expect(link).toHaveAttribute("rel", /noopener/);
+    }
+
+    // The email opens the mail app, not a tab, and shows its address on hover.
+    const email = header.getByRole("link", { name: "Email" });
+    await expect(email).toBeVisible();
+    await expect(email).toHaveAttribute("href", /^mailto:[^@\s]+@[^@\s]+\.[a-z]+$/);
+    await expect(email).not.toHaveAttribute("target", /.*/);
+    expect(await email.getAttribute("title")).toBe((await email.getAttribute("href"))!.slice("mailto:".length));
+
+    // GitHub, LinkedIn, then Email, on one line.
+    const boxes = await Promise.all([github, linkedin, email].map(async (link) => (await link.boundingBox())!));
+    for (const [left, right] of [boxes.slice(0, 2), boxes.slice(1, 3)]) {
+      expect(Math.abs(left.y - right.y), "on the same line").toBeLessThan(2);
+      expect(left.x + left.width, "in the order GitHub, LinkedIn, Email").toBeLessThan(right.x);
+    }
+  });
+});
+
 test.describe("project grid", () => {
-  test("groups live products apart from the portfolio, live products first", async ({ page }) => {
+  test("groups live products apart from the portfolio, side by side, live products first", async ({ page }) => {
     await page.goto("/");
 
     const production = page.locator("#projects-production");
@@ -20,23 +57,62 @@ test.describe("project grid", () => {
       .evaluateAll((sections) => sections.map((s) => s.id));
     expect(order).toEqual(["projects-production", "projects-portfolio"]);
 
-    for (const name of ["BarberShop", "Pharmacy Storefront", "PortfolioHub"]) {
+    // Side by side, apart: one live product alone above a scroll could pass for
+    // all there is. Both panels start on the same line, live products on the left.
+    const live = (await production.boundingBox())!;
+    const built = (await portfolio.boundingBox())!;
+    expect(Math.abs(live.y - built.y), "both groups start on the same line").toBeLessThan(2);
+    expect(live.x + live.width, "the live products' panel ends before the portfolio's").toBeLessThan(built.x);
+
+    for (const name of ["BarberShop", "Pharmacy Storefront", "PortfolioHub", "HospitalityApp"]) {
       await expect(portfolio.getByRole("heading", { name, exact: true })).toBeVisible();
     }
-    await expect(production.getByRole("heading", { name: "Kulumi", exact: true })).toBeVisible();
+    // Kulumi leads the live products.
+    await expect(production.locator("a h3")).toHaveText(Object.keys(liveProducts));
   });
 
   test("a live product only links out to production, in a new tab", async ({ page }) => {
     await page.goto("/");
 
-    const kulumi = page.locator("#projects-production a", { hasText: "Kulumi" });
-    await expect(kulumi).toHaveAttribute("href", "https://kulumi.app");
-    await expect(kulumi).toHaveAttribute("target", "_blank");
-    await expect(kulumi).toHaveAttribute("rel", /noopener/);
+    for (const [name, href] of Object.entries(liveProducts)) {
+      const card = page.locator("#projects-production a", { hasText: name });
+      await expect(card).toHaveAttribute("href", href);
+      await expect(card).toHaveAttribute("target", "_blank");
+      await expect(card).toHaveAttribute("rel", /noopener/);
+    }
 
-    // No project page, no embed: the hub never hosts a live product.
+    // No project page, no embed: the hub never hosts a live product. (The
+    // pharmacy's page is its demo's, a sandbox copy of the shop.)
     const response = await page.goto("/projects/kulumi");
     expect(response?.status()).toBe(404);
+  });
+
+  test("the pharmacy demo's page also leads to the real shop", async ({ page }) => {
+    await page.goto("/projects/pharmacy");
+
+    const shop = page.getByRole("link", { name: /Check out in production/ });
+    await expect(shop).toHaveAttribute("href", liveProducts["Pharmacy Storefront"]);
+    await expect(shop).toHaveAttribute("target", "_blank");
+  });
+
+  test("a project in development says so, on its card and its page, with no demo to open", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    const card = page.locator("#projects-portfolio a", { hasText: "HospitalityApp" });
+    await expect(card.getByText("In development", { exact: true })).toBeVisible();
+
+    await card.click();
+    await expect(page).toHaveURL(/\/projects\/hospitalityapp$/);
+    await expect(page.getByRole("heading", { level: 2, name: "HospitalityApp" })).toBeVisible();
+    await expect(page.getByText("In development", { exact: true })).toBeVisible();
+
+    // Nothing to embed yet, and the source is private: neither is offered.
+    await expect(page.getByText("Live demo", { exact: true })).toHaveCount(0);
+    await expect(page.locator("iframe")).toHaveCount(0);
+    await expect(page.getByText("Source is private", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: /GitHub/ })).toHaveCount(0);
   });
 
   test("each portfolio card opens its project page", async ({ page }) => {

@@ -24,6 +24,9 @@ export default function ProjectCard({ project }: { project: Project }) {
         ) : (
           <EmptyPreview />
         )}
+        {project.status === "in-development" && (
+          <InDevelopmentBadge className="absolute top-3 left-3 bg-zinc-950/85 backdrop-blur-sm" />
+        )}
         <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-accent/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
       </div>
 
@@ -58,6 +61,21 @@ export default function ProjectCard({ project }: { project: Project }) {
         </div>
       </div>
     </Link>
+  );
+}
+
+/**
+ * A project still being built. Amber, like the read-me's restrictions: a stage
+ * to know about, kept apart from the accent green of what is live.
+ */
+export function InDevelopmentBadge({ className = "" }: { className?: string }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 px-2.5 py-1 font-mono text-[10px] uppercase tracking-widest text-amber-300 ${className}`}
+    >
+      <span className="h-1.5 w-1.5 rounded-full bg-amber-400" aria-hidden="true" />
+      In development
+    </span>
   );
 }
 

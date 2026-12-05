@@ -100,11 +100,25 @@ test.describe("the hub on a phone", () => {
 
     await expectNoSidewaysScroll(page, "the home page");
 
-    for (const name of ["About", "Projects"]) {
+    // The profiles and the email shrink to their marks on a phone, so all five fit.
+    for (const name of ["About", "Projects", "GitHub", "LinkedIn", "Email"]) {
       await expectWithin(page.getByRole("banner").getByRole("link", { name }), screen(page), `the ${name} link`);
     }
 
     await page.locator("#projects").scrollIntoViewIfNeeded();
+
+    // On a phone the groups stack, so both are named, with their counts, before
+    // the first begins — the live one alone could pass for all there is.
+    const groups = page.getByRole("navigation", { name: "Project groups" });
+    for (const name of ["In production", "Development & portfolio"]) {
+      const link = groups.getByRole("link", { name: new RegExp(`^${name}`) });
+      await expect(link).toBeVisible();
+      await expectWithin(link, screen(page), `the "${name}" group link`);
+    }
+    const index = (await groups.boundingBox())!;
+    const first = (await page.locator("#projects-production").boundingBox())!;
+    expect(index.y + index.height, "the group index above the first group").toBeLessThanOrEqual(first.y);
+
     const cards = page.locator("#projects-portfolio a[href^='/projects/'], #projects-production a[href^='http']");
     await expect(cards.first()).toBeVisible();
 
@@ -150,6 +164,41 @@ test.describe("the hub on a phone", () => {
       await snapshot(page, `${slug}-readme`);
     });
   }
+
+  test("the page of a project in development fits, its badge beside the name", async ({ page }) => {
+    await page.goto("/projects/hospitalityapp");
+
+    await expectNoSidewaysScroll(page, "the HospitalityApp page");
+    await expectWithin(page.getByText("In development", { exact: true }), screen(page), "the in-development badge");
+    await expectWithin(page.getByRole("link", { name: "← Hub" }), screen(page), "the way back to the hub");
+
+    await snapshot(page, "hospitalityapp-page");
+  });
+});
+
+test.describe("the hub on a small phone", () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  test("the header fits at 320px: the logo and the links, none overlapping", async ({ page }) => {
+    await page.goto("/");
+    const header = page.getByRole("banner");
+
+    // About gives way below 360px; the rest stays.
+    await expect(header.getByRole("link", { name: "About" })).toBeHidden();
+
+    const items = [
+      header.getByRole("link", { name: "portfolio.hub" }),
+      ...["Projects", "GitHub", "LinkedIn", "Email"].map((name) => header.getByRole("link", { name })),
+    ];
+    const boxes = [];
+    for (const item of items) {
+      await expectWithin(item, screen(page), "a header item");
+      boxes.push((await item.boundingBox())!);
+    }
+    for (let i = 1; i < boxes.length; i++) {
+      expect(boxes[i - 1].x + boxes[i - 1].width, "header items overlapping").toBeLessThan(boxes[i].x);
+    }
+  });
 });
 
 test.describe("the demos inside the hub, on a phone", () => {
