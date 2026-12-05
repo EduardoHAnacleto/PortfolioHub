@@ -1,0 +1,22 @@
+# Response headers on Cloudflare Pages (this file is read by Pages, never served).
+# The Docker image sends the same ones from docker/Caddyfile, so a local run
+# matches production; e2e/hub.spec.ts checks them on both.
+#
+# The hub frames the demos; nothing frames the hub.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+
+# Content-hashed file names: a new build gets new names, so these never change.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The project's own pages.dev addresses copy the real site: kept out of search
+# results, so only the custom domain is found. (Pages only; not in the image.)
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
+
+https://:version.:project.pages.dev/*
+  X-Robots-Tag: noindex

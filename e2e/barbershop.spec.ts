@@ -39,7 +39,7 @@ import {
 
 // ── Public site ───────────────────────────────────────────────────────────────
 
-test.describe("public site", () => {
+test.describe("public site", { tag: "@demos" }, () => {
   test("landing: shop name, open or closed now, services with prices and the team, as the API has them", async ({
     page,
   }) => {
@@ -129,7 +129,7 @@ test.describe("public site", () => {
 
 // ── Booking without an account ────────────────────────────────────────────────
 
-test.describe("booking", () => {
+test.describe("booking", { tag: "@demos" }, () => {
   test("a visitor books without an account and gets a booking number", async ({ page }) => {
     const { frame, context } = await openDemo(page, "barbershop");
     await hideDemoPanel(frame);
@@ -211,7 +211,7 @@ test.describe("booking", () => {
 
 // ── Demo logins panel ─────────────────────────────────────────────────────────
 
-test.describe("demo logins panel", () => {
+test.describe("demo logins panel", { tag: "@demos" }, () => {
   test("lists the published logins and signs in as each role with one click", async ({ page }) => {
     const { frame, context } = await openDemo(page, "barbershop");
     const panel = demoPanel(frame);
@@ -250,7 +250,7 @@ test.describe("demo logins panel", () => {
 
 // ── Admin ─────────────────────────────────────────────────────────────────────
 
-test.describe("admin", () => {
+test.describe("admin", { tag: "@demos" }, () => {
   // One admin page for the block, signed in once with the demo panel, to
   // stay well inside the auth rate limit. Each test reaches its page from
   // the sidebar, so none depends on where the previous one left off.
@@ -561,7 +561,7 @@ test.describe("admin", () => {
 
 // ── Barber portal ─────────────────────────────────────────────────────────────
 
-test.describe("barber portal", () => {
+test.describe("barber portal", { tag: "@demos" }, () => {
   test("the barber sees their own schedule: upcoming visits and history", async ({ page }) => {
     const { frame } = await openDemo(page, "barbershop");
     await signInWithPanel(frame, DEMO_LOGINS.barber);
@@ -602,7 +602,7 @@ test.describe("barber portal", () => {
 
 // ── Client portal ─────────────────────────────────────────────────────────────
 
-test.describe("client portal", () => {
+test.describe("client portal", { tag: "@demos" }, () => {
   test("the client sees their profile, loyalty progress, and upcoming and past bookings", async ({ page }) => {
     const { frame } = await openDemo(page, "barbershop");
     await signInWithPanel(frame, DEMO_LOGINS.client);
@@ -663,7 +663,7 @@ test.describe("client portal", () => {
 
 // ── Session ───────────────────────────────────────────────────────────────────
 
-test.describe("session", () => {
+test.describe("session", { tag: "@demos" }, () => {
   test("a visitor signed in to the demo is still signed in after the hub page reloads", async ({ page }) => {
     const { frame } = await openDemo(page, "barbershop");
     await signInWithPanel(frame, DEMO_LOGINS.client);

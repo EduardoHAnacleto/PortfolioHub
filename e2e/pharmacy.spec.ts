@@ -96,7 +96,7 @@ const PUBLIC_READ_CACHE = "public, max-age=15, s-maxage=45";
 // STOREFRONT
 // =====================================================================
 
-test.describe("storefront in the hub", () => {
+test.describe("storefront in the hub", { tag: "@demos" }, () => {
   test("shows the shop and its offers, priced in NZD, with images that load", async ({ page }) => {
     const { frame, context } = await openDemo(page, "pharmacy");
     const settings = await storeSettings(page);
@@ -563,7 +563,7 @@ test.describe("storefront in the hub", () => {
 // CART AND CHECKOUT — one shopper, one cart, one order
 // =====================================================================
 
-test.describe.serial("cart and checkout", () => {
+test.describe.serial("cart and checkout", { tag: "@demos" }, () => {
   let page: Page;
   let frame: FrameLocator;
   let settings: StoreSettings;
@@ -850,7 +850,7 @@ interface Alert {
 const ENGLISH_ALERT =
   /^(".+" ends on \d{2}\/\d{2}\.|".+" is past its end date and still marked as active\.|".+" has an offer price at or above the original\.|\d+ offer\(s\) with no image file in storage\.)$/;
 
-test.describe.serial("admin, through the demo account", () => {
+test.describe.serial("admin, through the demo account", { tag: "@demos" }, () => {
   // The shopkeeper's page, signed in once; it stays on the admin screens.
   let page: Page;
   let frame: FrameLocator;

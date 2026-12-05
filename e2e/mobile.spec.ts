@@ -139,7 +139,7 @@ test.describe("the hub on a phone", () => {
   });
 
   for (const slug of ["barbershop", "pharmacy"] as const) {
-    test(`the ${slug} page fits, with a demo window tall enough to use`, async ({ page }) => {
+    test(`the ${slug} page fits, with a demo window tall enough to use`, { tag: "@demos" }, async ({ page }) => {
       await openDemo(page, slug);
       const { height } = page.viewportSize()!;
 
@@ -201,7 +201,7 @@ test.describe("the hub on a small phone", () => {
   });
 });
 
-test.describe("the demos inside the hub, on a phone", () => {
+test.describe("the demos inside the hub, on a phone", { tag: "@demos" }, () => {
   test("BarberShop: the site, its menu and the booking flow fit the window", async ({ page }) => {
     const { frame } = await openDemo(page, "barbershop");
     const site = () => demoFrame(page, "barbershop");

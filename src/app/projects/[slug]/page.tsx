@@ -8,6 +8,10 @@ import { ArrowUpRight } from "@/components/icons";
 
 type Props = { params: Promise<{ slug: string }> };
 
+// A static export has no server to render an unknown slug: every page is built
+// from generateStaticParams, and any other path is the 404 page.
+export const dynamicParams = false;
+
 export function generateStaticParams() {
   return projects.map((p) => ({ slug: p.slug }));
 }

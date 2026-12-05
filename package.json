@@ -5,11 +5,11 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
     "lint": "next lint",
     "test:e2e": "npm run test:e2e:desktop && npm run test:e2e:mobile",
     "test:e2e:desktop": "playwright test --project=chromium",
-    "test:e2e:mobile": "playwright test --project=mobile-chrome && playwright test --project=mobile-safari"
+    "test:e2e:mobile": "playwright test --project=mobile-chrome && playwright test --project=mobile-safari",
+    "test:e2e:hub": "playwright test --project=chromium --grep-invert @demos && playwright test --project=mobile-chrome --grep-invert @demos && playwright test --project=mobile-safari --grep-invert @demos"
   },
   "dependencies": {
     "autoprefixer": "^10.5.0",

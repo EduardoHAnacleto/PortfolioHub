@@ -161,14 +161,24 @@ export const projects: Project[] = [
     shortDescription:
       "This hub. A single place where recruiters can read about each project and test it live, with no setup.",
     description:
-      "PortfolioHub is the site you are reading right now. It removes the friction between a recruiter and a portfolio: instead of cloning repositories or hunting for scattered deploys, every project gets a page with a written overview, screenshots, and — where a deployment exists — an embedded live instance running on the same VPS. Built as a Next.js App Router application, containerised with Docker, and served behind nginx with Let's Encrypt.",
-    stack: ["Next.js", "React", "TypeScript", "Tailwind CSS", "Docker", "Nginx"],
+      "PortfolioHub is the site you are reading right now. It removes the friction between a recruiter and a portfolio: instead of cloning repositories or hunting for scattered deploys, every project gets a page with a written overview, screenshots, and — where a deployment exists — an embedded live instance of its demo. Built as a Next.js App Router application exported to static files, and published to Cloudflare's edge by a GitHub Actions pipeline that tests every change before it ships.",
+    stack: [
+      "Next.js",
+      "React",
+      "TypeScript",
+      "Tailwind CSS",
+      "Cloudflare",
+      "GitHub Actions",
+      "Playwright",
+      "Docker",
+    ],
     githubUrl: "https://github.com/EduardoHAnacleto/PortfolioHub",
     thumbnail: "/media/portfoliohub/hero.png",
     highlights: [
-      "Static generation for every project page via generateStaticParams",
+      "A static export: every page is generated at build time and served from Cloudflare's CDN, with no server to run",
       "Reachability pre-flight before embedding a demo, so a dead project never shows a browser error page",
-      "Multi-stage Docker build on Next.js standalone output — 275MB final image",
+      "CI/CD on GitHub Actions: lint, types and end-to-end tests on a desktop and two phones before every deploy, a smoke test of the live site after it, and any earlier commit redeployable by hand",
+      "A 90MB Docker image serving the same static files the way production does, for running the whole portfolio locally",
       "Dark, keyboard-navigable media gallery supporting screenshots, GIFs and video",
     ],
     useCases: [
