@@ -113,12 +113,14 @@ jobs:
           command: pages deploy out --project-name=${{ vars.PAGES_PROJECT }} --branch=main --commit-hash=${{ inputs.sha }} --commit-dirty=true
           gitHubToken: ${{ secrets.GITHUB_TOKEN }}
 
+      # The title is "<OWNER_NAME> Portfolio Hub" (src/config/site.ts), or
+      # "Portfolio Hub" without a name: match the ending, not the whole title.
       - name: Check the site answers
         env:
           SITE: ${{ vars.SITE_URL }}
         run: |
           for attempt in $(seq 1 12); do
-            if curl -fsS --max-time 10 "$SITE" | grep -q '<title>PortfolioHub</title>'; then
+            if curl -fsS --max-time 10 "$SITE" | grep -qE '<title>[^<]*Portfolio Hub</title>'; then
               echo "ok: $SITE serves the hub"; exit 0
             fi
             sleep 5
