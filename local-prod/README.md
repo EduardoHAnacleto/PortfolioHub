@@ -1,7 +1,7 @@
 # Production-like topology, locally
 
 The hosted portfolio is one domain with flat subdomains: static sites on
-Cloudflare and the APIs on one EC2 host behind Cloudflare Tunnel (see
+Cloudflare and the APIs on one Lightsail instance behind Cloudflare Tunnel (see
 `IDEA.md`). This folder runs the same shape on one machine, so the things that
 only break on real domains — cookies across subdomains, CORS, `frame-ancestors`,
 API URLs baked into static builds — can be checked before deploying.
@@ -20,7 +20,8 @@ needed (Python and some other tools on Windows do not; use curl or a browser).
 subdomains, so the SameSite cookies behave as they will in production. A Caddy
 container (`edge`) plays cloudflared: it joins each stack's Docker network and
 routes every hostname to a container, as the Tunnel will route them to
-`api:8080` and `backend:80` on the EC2 host.
+`barbershop-api:8080` and `pharmacy-api:80` on the Lightsail instance
+(`../deploy/demos`).
 
 ## Run it
 

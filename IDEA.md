@@ -2,7 +2,7 @@
 
 Um hub central de portfólio onde recrutadores podem explorar, entender e **testar ao vivo** os projetos do desenvolvedor — tudo em um único lugar.
 
-> **Estado em 05/12/2026:** aplicação funcional, rodando localmente em Docker, com repositório público no GitHub. Os dois projetos com backend — **BarberShop** e **Pharmacy Storefront** — já têm versão de demo pronta (EF Core InMemory, seed com dados realistas, reset automático, logins públicos), cada uma em seu próprio repositório público, com screenshots no hub e rodando **ao vivo dentro do hub numa simulação local da topologia de produção** (`local-prod/`: um domínio, subdomínios, proxy no lugar do Tunnel). **Nada está implantado ainda**: o plano de hospedagem é EC2 x86 + Cloudflare (ver [Hosting](#hosting--ec2-x86--cloudflare)). Os projetos estão em duas categorias — **Em produção** (só link para o site real: a farmácia FarmaVilmo e o Kulumi) e **Desenvolvimento & portfólio** (demos testáveis no hub) —, todas as demos abrem em inglês, e uma suíte E2E (`e2e/`) testa as duas demos através do hub. O HospitalityApp aparece como projeto em desenvolvimento (só a ideia, sem demo). Perfil com nome, cargo, foto, formação, habilidades, contatos e localização (Auckland, visto pós-estudo até agosto de 2028); o começo da bio ainda é o texto genérico do modelo.
+> **Estado em 05/12/2026:** aplicação funcional, rodando localmente em Docker, com repositório público no GitHub. Os dois projetos com backend — **BarberShop** e **Pharmacy Storefront** — já têm versão de demo pronta (EF Core InMemory, seed com dados realistas, reset automático, logins públicos), cada uma em seu próprio repositório público, com screenshots no hub e rodando **ao vivo dentro do hub numa simulação local da topologia de produção** (`local-prod/`: um domínio, subdomínios, proxy no lugar do Tunnel). **Nada está implantado ainda**: o plano de hospedagem é Lightsail + Cloudflare (ver [Hosting](#hosting--lightsail--cloudflare); o passo a passo está em [`deploy/README.md`](deploy/README.md)). Os projetos estão em duas categorias — **Em produção** (só link para o site real: a farmácia FarmaVilmo e o Kulumi) e **Desenvolvimento & portfólio** (demos testáveis no hub) —, todas as demos abrem em inglês, e uma suíte E2E (`e2e/`) testa as duas demos através do hub. O HospitalityApp aparece como projeto em desenvolvimento (só a ideia, sem demo). Perfil com nome, cargo, foto, formação, habilidades, contatos e localização (Auckland, visto pós-estudo até agosto de 2028); o começo da bio ainda é o texto genérico do modelo.
 
 ---
 
@@ -126,19 +126,19 @@ Pontos importantes:
 1. Nova entrada em `src/data/projects.ts`: em `projects` se for uma demo testável no hub (`slug`, `name`, descrições, `stack`, `highlights`, `useCases`, `restrictions`, `media`, `githubUrl`), ou em `productionSites` se for um produto no ar que o hub só linka (`name`, `shortDescription`, `stack`, `url`, `thumbnail`). Um projeto ainda sem demo entra em `projects` com `status: "in-development"`, que põe o selo "In development" no card e na página. Nos dois tipos, `details` preenche o painel que abre no hover do card (no celular, num botão "Stack & details"): a stack por camada — hospedagem incluída — e pontos curtos sobre como o projeto é feito, só com fatos do código do próprio projeto
 2. Mídia em `public/media/<slug>/` — GIFs são servidos sem reprocessamento para manter a animação
 3. URL da demo (`liveUrl`), que depende do deploy → chave nova no `.env` + leitura em `projectLinks` (`src/config/site.ts`)
-4. A demo precisa permitir o iframe do hub (ver requisitos em [Hosting](#hosting--ec2-x86--cloudflare))
+4. A demo precisa permitir o iframe do hub (ver requisitos em [Hosting](#hosting--lightsail--cloudflare))
 
 ---
 
-## Hosting — EC2 x86 + Cloudflare
+## Hosting — Lightsail + Cloudflare
 
-**Decisão (28/11/2026), ainda não implantada.** Substitui o plano anterior (VPS Hetzner CX32 com nginx + Let's Encrypt): só as duas APIs precisam de processo rodando; todo o resto é arquivo estático.
+**Decisão (06/12/2026), ainda não implantada; o passo a passo está em [`deploy/README.md`](deploy/README.md).** O Lightsail substitui o EC2 x86 do plano de 28/11/2026 com a mesma ideia (uma VM x86 pequena só com as APIs, atrás do Tunnel), mas com preço fixo e IPv4 incluído no pacote; a FarmaVilmo já roda lá. O plano de 28/11 tinha substituído a VPS Hetzner CX32 com nginx + Let's Encrypt: só as duas APIs precisam de processo rodando, e todo o resto é arquivo estático.
 
 | Peça | Onde | Por quê |
 |------|------|---------|
-| PortfolioHub + fronts das demos | Cloudflare (Pages / Workers static assets), plano gratuito | Arquivos estáticos na CDN: sem servidor, sem cold start, HTTPS automático |
-| APIs do BarberShop (+ um Redis pequeno) e do Pharmacy (sem Redis) | Um EC2 **x86** — `t3.micro` ou `t3a.micro` (1 GB) | Consumo medido cabe com folga; x86 por decisão (sem ARM/Graviton) |
-| Entrada das APIs | Cloudflare Tunnel (`cloudflared` no EC2) | Nenhuma porta aberta: security group sem regra de entrada; o HTTPS termina na Cloudflare |
+| PortfolioHub + fronts das demos | Cloudflare Pages, plano gratuito | Arquivos estáticos na CDN: sem servidor, sem cold start, HTTPS automático. O hub sai pelo GitHub Actions; os fronts das demos, pelo build do próprio Pages a partir do Git |
+| APIs do BarberShop (+ um Redis pequeno) e do Pharmacy (sem Redis) | Uma instância Lightsail de 1 GB (x86), **separada da FarmaVilmo** | Consumo medido cabe com folga. Separada porque a produção da farmácia tem dados reais, e as demos têm logins de admin públicos |
+| Entrada das APIs | Cloudflare Tunnel (`cloudflared` na instância) | Nenhuma porta HTTP aberta: o firewall do Lightsail só deixa a SSH; o HTTPS termina na Cloudflare |
 | Domínio | Um só, com DNS na Cloudflare | Ver "Por que um domínio só" abaixo |
 
 **Subdomínios**
@@ -146,9 +146,9 @@ Pontos importantes:
 ```
 <domínio>                  → PortfolioHub              (Cloudflare, estático)
 barbershop.<domínio>       → front do BarberShop       (Cloudflare, estático)
-barbershop-api.<domínio>   → Tunnel → api:8080         (EC2)
+barbershop-api.<domínio>   → Tunnel → barbershop-api:8080   (Lightsail)
 pharmacy.<domínio>         → front do Pharmacy         (Cloudflare, estático)
-pharmacy-api.<domínio>     → Tunnel → backend:80       (EC2)
+pharmacy-api.<domínio>     → Tunnel → pharmacy-api:80       (Lightsail)
 ```
 
 - **Por que `barbershop-api.` e não `api.barbershop.`:** o certificado gratuito da Cloudflare (Universal SSL) cobre o domínio e **um** nível de subdomínio; dois níveis exigem certificado pago.
@@ -163,11 +163,11 @@ pharmacy-api.<domínio>     → Tunnel → backend:80       (EC2)
 | Redis do BarberShop | ~7 MiB (teto de 32 MB, sem persistência); o Pharmacy não usa mais Redis |
 | **Total das duas stacks** | **≈ 170–260 MiB** |
 
-Somando `cloudflared`, Docker e o sistema, cabe em 1 GB. Criar 1 GB de swap como margem. **Nunca compilar no servidor:** as imagens `linux/amd64` são publicadas no GHCR a cada push em `main` e podem ser baixadas sem login:
+Somando `cloudflared`, Docker e o sistema, cabe em 1 GB, com 2 GB de swap de margem (o `deploy/demos/bootstrap.sh` cria). **Nunca compilar no servidor:** as imagens `linux/amd64` são publicadas no GHCR a cada push em `main` e podem ser baixadas sem login:
 - `ghcr.io/eduardohanacleto/barbershop-demo-api`
 - `ghcr.io/eduardohanacleto/pharmacy-demo-backend`
 
-**Custo estimado:** instância ~US$ 7–10/mês (varia por região — conferir na calculadora da AWS) + IPv4 público US$ 0,005/h (~US$ 3,65/mês; necessário para a saída do Tunnel e o download das imagens sem pagar um NAT Gateway) + disco gp3 de ~8 GB (< US$ 1). **Total ≈ US$ 11–15/mês**, mais o domínio. Cloudflare: US$ 0.
+**Custo estimado:** instância Lightsail de 1 GB, *dual-stack* (com IPv4, necessário para baixar as imagens do GHCR), ~US$ 7/mês com o tráfego incluído no pacote (conferir na página de preços). Sem IP estático nem snapshots: nada entra na instância a não ser a SSH do painel, e nela não há dado a guardar. Cloudflare: US$ 0. **Total ≈ US$ 7/mês**, mais o domínio.
 
 **Requisitos para um projeto poder ser embedado no hub:**
 - Enviar `Content-Security-Policy: frame-ancestors https://<domínio do hub>` e **não** enviar `X-Frame-Options: DENY`/`SAMEORIGIN`. Nas duas demos, o build estático gera um arquivo `_headers` (Cloudflare) a partir de `DEMO_FRAME_ANCESTORS`. Um projeto que recusa o iframe carrega como caixa branca, e isso não é detectável de dentro do hub — por isso existe o link "Open ↗" permanente.
@@ -177,13 +177,12 @@ Somando `cloudflared`, Docker e o sistema, cabe em 1 GB. Criar 1 GB de swap como
 
 | Onde | Variáveis |
 |------|-----------|
-| EC2 — BarberShop API (`.env` ao lado do compose) | `DEMO_JWT_KEY`, `DEMO_CORS_ALLOWED_ORIGINS=https://barbershop.<domínio>,https://<domínio>`, `DEMO_FRONTEND_URL=https://barbershop.<domínio>` |
-| EC2 — Pharmacy API | `JWT_SIGNING_KEY`, `DEMO_API_PUBLIC_URL=https://pharmacy-api.<domínio>` (também base das URLs de imagem), `DEMO_CORS_ALLOWED_ORIGINS=https://pharmacy.<domínio>`, `DEMO_CLIENT_IP_HEADER=CF-Connecting-IP` |
-| Cloudflare — front BarberShop | Root `frontend`, build `npx -y npm@11.13.0 ci && npm run generate:demo`, saída `.output/public`; `SKIP_DEPENDENCY_INSTALL=1` (o lockfile exige npm 11 e a imagem da Cloudflare traz npm 10), `NODE_VERSION=22`, `NUXT_PUBLIC_API_BASE=https://barbershop-api.<domínio>`, `DEMO_FRAME_ANCESTORS='self' https://<domínio>` |
-| Cloudflare — front Pharmacy | Cloudflare Pages, como a loja real: `npm run build` em `frontend/` e `npx wrangler pages deploy dist --project-name pharmacy-demo`; `VITE_DEMO_MODE=true`, `VITE_API_BASE_URL=https://pharmacy-api.<domínio>`, `VITE_ENABLED_LOCALES=en-NZ,pt-BR`, `DEMO_FRAME_ANCESTORS='self' https://<domínio>` |
+| Lightsail — as duas APIs (`/opt/portfolio-demos/.env`, ao lado de [`deploy/demos/docker-compose.yml`](deploy/demos/docker-compose.yml)) | `DOMAIN`, `BARBERSHOP_JWT_KEY`, `PHARMACY_JWT_KEY`, `CLOUDFLARE_TUNNEL_TOKEN`. O compose monta o resto a partir do domínio: CORS (BarberShop: o front e o hub; Pharmacy: o front), as URLs públicas (inclusive a base das URLs de imagem do Pharmacy) e `CF-Connecting-IP` como o IP do visitante |
+| Cloudflare — front BarberShop | Build do Pages pelo Git: root `frontend`, build `npx -y npm@11.13.0 ci && npm run generate:demo`, saída `.output/public`; `SKIP_DEPENDENCY_INSTALL=1` (o lockfile exige npm 11 e a imagem da Cloudflare traz npm 10), `NODE_VERSION=22`, `NUXT_PUBLIC_API_BASE=https://barbershop-api.<domínio>`, `DEMO_FRAME_ANCESTORS='self' https://<domínio>` |
+| Cloudflare — front Pharmacy | Build do Pages pelo Git, projeto `pharmacy-demo`: root `frontend`, build `npm run build`, saída `dist`; `NODE_VERSION=22`, `VITE_DEMO_MODE=true`, `VITE_API_BASE_URL=https://pharmacy-api.<domínio>`, `VITE_ENABLED_LOCALES=en-NZ,pt-BR`, `DEMO_FRAME_ANCESTORS='self' https://<domínio>`. O `frontend/wrangler.toml` da demo não tem `pages_build_output_dir`, para o build usar essas configurações do painel |
 | Cloudflare — PortfolioHub | Deploy pelo GitHub Actions (`deploy.yml`), com variáveis do repositório no lugar do `.env` — lista em [CI/CD](#cicd) |
 
-As chaves JWT ficam só no `.env` do servidor (fora do git), uma por API: se as duas compartilhassem a mesma chave, um token emitido por uma seria aceito pela outra.
+As chaves JWT ficam só no `.env` da instância (fora do git), uma por API: se as duas compartilhassem a mesma chave, um token emitido por uma seria aceito pela outra.
 
 > **Hub já em export estático (05/12/2026):** `output: "export"` gera `out/`, que o `deploy.yml` publica no Pages. Rota desconhecida cai no `404.html` com status 404 (`dynamicParams = false` em `/projects/[slug]`), e os cabeçalhos que o Next não pode mais mandar ficam em `public/_headers`.
 
@@ -309,8 +308,8 @@ HospitalityApp (`status: "in-development"`) ocupa a vaga do antigo placeholder P
 7. ~~Screenshots do BarberShop e do Pharmacy~~ (30/11/2026); ~~Project Three~~ → HospitalityApp, em desenvolvimento (05/12/2026)
 8. ~~Export estático do hub~~ e ~~CI/CD~~ (05/12/2026) → falta só a configuração única da Cloudflare e do GitHub, em [CI/CD](#cicd)
 9. Registrar o domínio e colocar o DNS na Cloudflare
-10. EC2 x86 (`t3.micro`/`t3a.micro`): Docker, swap de 1 GB, `.env` com as chaves JWT, `docker compose pull` + `up -d` só das APIs (e do Redis do BarberShop), `cloudflared` com os dois hostnames de API
-11. Cloudflare: três projetos estáticos (hub, front BarberShop, front Pharmacy) com as variáveis da tabela acima e os subdomínios — o do hub com deploy pelo `deploy.yml`
+10. Lightsail de 1 GB com o `deploy/demos/bootstrap.sh`, o `.env` (domínio, as duas chaves JWT, o token do Tunnel) e `docker compose up -d`: as duas APIs, o Redis do BarberShop e o `cloudflared` com os dois hostnames de API. Passo a passo em [`deploy/README.md`](deploy/README.md)
+11. Cloudflare: três projetos do Pages (hub, front BarberShop, front Pharmacy) com as variáveis da tabela acima e os subdomínios. Os das demos com build pelo Git; o do hub com deploy pelo `deploy.yml`
 12. Validar em produção: iframe, logins, cookies e o reset de 6 h
 13. Iterar design e adicionar mais projetos
 
