@@ -18,6 +18,10 @@
 		-Server
 	}
 	header /_next/static/* Cache-Control "public, max-age=31536000, immutable"
+	# Everything else revalidates on every load, as on Pages: with no header at
+	# all, a browser guesses a lifetime and shows the previous build's page.
+	@revalidated not path /_next/static/*
+	header @revalidated Cache-Control "public, max-age=0, must-revalidate"
 
 	try_files {path} {path}.html {path}/index.html
 	# Pages reads _headers and never serves it; here it is a 404 too.

@@ -123,8 +123,8 @@ export default function ProjectFrame({ src, title }: { src: string; title: strin
                 {title} isn&apos;t responding
               </h3>
               <p className="text-zinc-400 text-sm leading-relaxed">
-                The project may be offline or still starting up. You can retry or open it directly
-                — the read-me below covers what it does either way.
+                The project may be offline or still starting up. You can retry or open it directly.
+                The read-me below covers what it does either way.
               </p>
             </div>
 

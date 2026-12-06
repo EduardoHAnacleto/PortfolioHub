@@ -70,3 +70,23 @@ export function EmailIcon({ className = "w-4 h-4" }: { className?: string }) {
     </svg>
   );
 }
+
+/** A mortarboard, beside each degree. Decorative: the degree's name is the text. */
+export function GraduationCapIcon({ className = "w-4 h-4" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M2 9.5 12 5l10 4.5-10 4.5L2 9.5Z" />
+      <path d="M6 11.3V16c0 1.4 2.7 3 6 3s6-1.6 6-3v-4.7" />
+      <path d="M22 9.5V15" />
+    </svg>
+  );
+}

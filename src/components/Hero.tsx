@@ -1,8 +1,11 @@
 import ScrollLink from "./ScrollLink";
+import { owner } from "@/config/site";
 
 export default function Hero() {
   return (
-    <section className="relative min-h-screen flex flex-col items-center justify-center text-center px-6 pt-14">
+    // pb-24 keeps the bottom free for the scroll hint: on a phone the content
+    // fills the screen, and the buttons ran under it.
+    <section className="relative min-h-screen flex flex-col items-center justify-center text-center px-6 pt-14 pb-24">
       {/* Subtle background grid */}
       <div
         className="absolute inset-0 opacity-[0.03]"
@@ -14,9 +17,15 @@ export default function Hero() {
       />
 
       <div className="relative max-w-3xl">
-        <p className="text-accent font-mono text-xs tracking-[0.3em] uppercase mb-6">
-          Portfolio Hub
-        </p>
+        {/* Whose hub this is, first and large; what it is, under it. */}
+        <div className="mb-8">
+          <p className="text-3xl md:text-5xl font-semibold tracking-tight text-zinc-100">
+            {owner.name}
+          </p>
+          <p className="mt-3 text-accent font-mono text-xs md:text-sm tracking-[0.3em] uppercase">
+            Portfolio Hub
+          </p>
+        </div>
 
         <h1 className="text-5xl md:text-7xl font-bold text-zinc-100 leading-tight mb-6">
           All my projects,{" "}
@@ -26,7 +35,7 @@ export default function Hero() {
 
         <p className="text-zinc-400 text-lg md:text-xl max-w-xl mx-auto mb-10 leading-relaxed">
           No setup. No cloning. Pick a project, open it, and interact with it
-          — right here.
+          right here.
         </p>
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3">

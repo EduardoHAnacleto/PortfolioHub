@@ -29,19 +29,23 @@ function readUrl(key: string, value: string | undefined): string | undefined {
   } catch {
     // fall through to the error below
   }
-  throw new Error(`${key} in .env must be an absolute http(s) URL — got "${v}"`);
+  throw new Error(`${key} in .env must be an absolute http(s) URL, got "${v}"`);
 }
+
+const ownerName = read(process.env.NEXT_PUBLIC_OWNER_NAME);
 
 export const site = {
   /** Public origin. Resolves relative OpenGraph images into absolute URLs. */
   url:
     readUrl("NEXT_PUBLIC_SITE_URL", process.env.NEXT_PUBLIC_SITE_URL) ?? "http://localhost:3000",
+  /** The site's name (browser tab, link previews, hero), carrying the owner's once it is set. */
+  title: ownerName ? `${ownerName} Portfolio Hub` : "Portfolio Hub",
 };
 
 export const owner = {
   // Identity: shown as visible placeholders until decided, so gaps are obvious.
-  name: read(process.env.NEXT_PUBLIC_OWNER_NAME) ?? "Your Name",
-  role: read(process.env.NEXT_PUBLIC_OWNER_ROLE) ?? "Full Stack Developer",
+  name: ownerName ?? "Your Name",
+  role: read(process.env.NEXT_PUBLIC_OWNER_ROLE) ?? "Software Engineer and Data Scientist",
   bio:
     read(process.env.NEXT_PUBLIC_OWNER_BIO) ??
     "Placeholder bio. Passionate developer with experience building full-stack applications from the ground up. Background in backend development with .NET and frontend with Vue.js and React. Comfortable with Docker, CI/CD pipelines, and cloud infrastructure. Currently based in [Location], open to opportunities in Australia and New Zealand.",

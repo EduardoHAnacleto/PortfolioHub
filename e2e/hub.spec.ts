@@ -33,6 +33,11 @@ test.describe("header", () => {
     await expect(email).not.toHaveAttribute("target", /.*/);
     expect(await email.getAttribute("title")).toBe((await email.getAttribute("href"))!.slice("mailto:".length));
 
+    // The hub is named after its owner, and the name leads home.
+    const home = header.getByRole("link", { name: /^.+ Portfolio Hub$/ });
+    await expect(home).toBeVisible();
+    await expect(home).toHaveAttribute("href", "/");
+
     // GitHub, LinkedIn, then Email, on one line.
     const boxes = await Promise.all([github, linkedin, email].map(async (link) => (await link.boundingBox())!));
     for (const [left, right] of [boxes.slice(0, 2), boxes.slice(1, 3)]) {
@@ -58,6 +63,140 @@ test.describe("serving", () => {
     expect(response?.status()).toBe(404);
     await expect(page.getByRole("heading", { name: "This page doesn't exist" })).toBeVisible();
     await expect(page.getByRole("link", { name: /Back to the hub/ })).toHaveAttribute("href", "/");
+  });
+});
+
+test.describe("about", () => {
+  test("lists the degrees and the skills", async ({ page }) => {
+    await page.goto("/");
+    const about = page.locator("#about");
+
+    await expect(about.getByRole("heading", { name: "Education" })).toBeVisible();
+    for (const degree of ["Master of Information Technology", "Bachelor of Information Systems"]) {
+      await expect(about.getByText(degree, { exact: true })).toBeVisible();
+    }
+    for (const skill of ["Python", "AWS", "Azure", "MySQL", "Redis", ".NET"]) {
+      await expect(about.getByText(skill, { exact: true })).toBeVisible();
+    }
+  });
+});
+
+test.describe("terms", () => {
+  for (const path of ["/", "/projects/barbershop"]) {
+    test(`the footer on ${path} holds the copyright line and nothing else`, async ({ page }) => {
+      await page.goto(path);
+
+      await expect(page.getByRole("contentinfo")).toHaveText(/^© \d{4} .+\. All rights reserved\.$/);
+    });
+  }
+
+  test("the portfolio projects may not be resold for production, under their group and on each page", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(
+      page.locator("#projects-portfolio").getByText(/Reselling these projects for production deployment is not authorized/),
+    ).toBeVisible();
+
+    await page.goto("/projects/pharmacy");
+    await expect(
+      page.getByText(/Reselling this project for production deployment is not authorized/),
+    ).toBeVisible();
+  });
+});
+
+test.describe("a card's stack and details", () => {
+  /** Per card, a few facts its panel must state: hosting first, where there is one. */
+  const facts = {
+    "#projects-production": {
+      Kulumi: ["Cloudflare Workers", "AWS EC2", "SignalR", "Redis"],
+      "Pharmacy Storefront": ["Cloudflare Pages", "AWS Lightsail", "MySQL 8.4"],
+    },
+    "#projects-portfolio": {
+      BarberShop: ["SignalR", "SQL Server 2022", "Redis 7"],
+      "Pharmacy Storefront": ["EF Core InMemory (demo)", "ASP.NET Core 9"],
+      PortfolioHub: ["Cloudflare Pages", "Playwright"],
+      HospitalityApp: ["Expo", "PostgreSQL"],
+    },
+  };
+
+  test("opens on hover, whole inside the window, beside the card rather than over it", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const viewport = page.viewportSize()!;
+    const header = (await page.getByRole("banner").boundingBox())!;
+
+    for (const [group, cards] of Object.entries(facts)) {
+      for (const [name, stated] of Object.entries(cards)) {
+        const card = page.locator(`${group} a`, { hasText: name });
+        const panel = page.locator(`#${await card.getAttribute("aria-describedby")}`);
+        const what = `${name}'s panel (${group})`;
+
+        await expect(panel, `${what} before the hover`).toBeHidden();
+        await card.hover();
+        await expect(panel, `${what} on hover`).toBeVisible();
+        await expect(panel.getByText(`${name} · Stack & details`)).toBeVisible();
+        for (const fact of stated) {
+          await expect(panel.getByText(fact, { exact: true }), `${what}: ${fact}`).toBeVisible();
+        }
+
+        // The page can't be scrolled to it with the pointer still on the card.
+        const box = (await panel.boundingBox())!;
+        expect(box.x, `${what} starts off screen`).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width, `${what} ends off screen`).toBeLessThanOrEqual(viewport.width);
+        expect(box.y, `${what} under the header`).toBeGreaterThanOrEqual(header.y + header.height);
+        expect(box.y + box.height, `${what} below the fold`).toBeLessThanOrEqual(viewport.height);
+
+        // The card stays in sight: the panel is about it, not instead of it.
+        const cardBox = (await card.boundingBox())!;
+        const overlaps =
+          box.x < cardBox.x + cardBox.width &&
+          cardBox.x < box.x + box.width &&
+          box.y < cardBox.y + cardBox.height &&
+          cardBox.y < box.y + box.height;
+        expect(overlaps, `${what} covers its card`).toBe(false);
+
+        // Gone once the pointer leaves, to a corner with nothing under it.
+        await page.mouse.move(2, viewport.height - 2);
+        await expect(panel, `${what} after the pointer left`).toBeHidden();
+      }
+    }
+  });
+
+  test("stays while the pointer moves onto it, and Escape closes it", async ({ page }) => {
+    await page.goto("/");
+    const card = page.locator("#projects-production a", { hasText: "Kulumi" });
+    const panel = page.locator(`#${await card.getAttribute("aria-describedby")}`);
+
+    await card.hover();
+    await expect(panel).toBeVisible();
+    await panel.hover();
+    // Longer than the close delay: it would be gone by now if leaving the card closed it.
+    await page.waitForTimeout(600);
+    await expect(panel).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+  });
+
+  test("opens on keyboard focus, and the touch button stays hidden with a mouse", async ({ page }) => {
+    await page.goto("/");
+    const card = page.locator("#projects-portfolio a", { hasText: "BarberShop" });
+    const id = await card.getAttribute("aria-describedby");
+    const panel = page.locator(`#${id}`);
+
+    await expect(page.locator(`button[aria-controls="${id}"]`)).toBeHidden();
+
+    for (let presses = 0; presses < 40; presses++) {
+      await page.keyboard.press("Tab");
+      if (await card.evaluate((link) => link === document.activeElement)) break;
+    }
+    await expect(card).toBeFocused();
+    await expect(panel).toBeVisible();
+
+    await page.keyboard.press("Tab");
+    await expect(panel).toBeHidden();
   });
 });
 

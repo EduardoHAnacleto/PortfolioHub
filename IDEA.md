@@ -2,7 +2,7 @@
 
 Um hub central de portfólio onde recrutadores podem explorar, entender e **testar ao vivo** os projetos do desenvolvedor — tudo em um único lugar.
 
-> **Estado em 05/12/2026:** aplicação funcional, rodando localmente em Docker, com repositório público no GitHub. Os dois projetos com backend — **BarberShop** e **Pharmacy Storefront** — já têm versão de demo pronta (EF Core InMemory, seed com dados realistas, reset automático, logins públicos), cada uma em seu próprio repositório público, com screenshots no hub e rodando **ao vivo dentro do hub numa simulação local da topologia de produção** (`local-prod/`: um domínio, subdomínios, proxy no lugar do Tunnel). **Nada está implantado ainda**: o plano de hospedagem é EC2 x86 + Cloudflare (ver [Hosting](#hosting--ec2-x86--cloudflare)). Os projetos estão em duas categorias — **Em produção** (só link para o site real: a farmácia FarmaVilmo e o Kulumi) e **Desenvolvimento & portfólio** (demos testáveis no hub) —, todas as demos abrem em inglês, e uma suíte E2E (`e2e/`) testa as duas demos através do hub. O HospitalityApp aparece como projeto em desenvolvimento (só a ideia, sem demo). O conteúdo pessoal (nome, bio, contatos) ainda é placeholder.
+> **Estado em 05/12/2026:** aplicação funcional, rodando localmente em Docker, com repositório público no GitHub. Os dois projetos com backend — **BarberShop** e **Pharmacy Storefront** — já têm versão de demo pronta (EF Core InMemory, seed com dados realistas, reset automático, logins públicos), cada uma em seu próprio repositório público, com screenshots no hub e rodando **ao vivo dentro do hub numa simulação local da topologia de produção** (`local-prod/`: um domínio, subdomínios, proxy no lugar do Tunnel). **Nada está implantado ainda**: o plano de hospedagem é EC2 x86 + Cloudflare (ver [Hosting](#hosting--ec2-x86--cloudflare)). Os projetos estão em duas categorias — **Em produção** (só link para o site real: a farmácia FarmaVilmo e o Kulumi) e **Desenvolvimento & portfólio** (demos testáveis no hub) —, todas as demos abrem em inglês, e uma suíte E2E (`e2e/`) testa as duas demos através do hub. O HospitalityApp aparece como projeto em desenvolvimento (só a ideia, sem demo). Perfil com nome, cargo, foto, formação, habilidades, contatos e localização (Auckland, visto pós-estudo até agosto de 2028); o começo da bio ainda é o texto genérico do modelo.
 
 ---
 
@@ -123,7 +123,7 @@ Pontos importantes:
 
 ## Adicionando um projeto
 
-1. Nova entrada em `src/data/projects.ts`: em `projects` se for uma demo testável no hub (`slug`, `name`, descrições, `stack`, `highlights`, `useCases`, `restrictions`, `media`, `githubUrl`), ou em `productionSites` se for um produto no ar que o hub só linka (`name`, `shortDescription`, `stack`, `url`, `thumbnail`). Um projeto ainda sem demo entra em `projects` com `status: "in-development"`, que põe o selo "In development" no card e na página
+1. Nova entrada em `src/data/projects.ts`: em `projects` se for uma demo testável no hub (`slug`, `name`, descrições, `stack`, `highlights`, `useCases`, `restrictions`, `media`, `githubUrl`), ou em `productionSites` se for um produto no ar que o hub só linka (`name`, `shortDescription`, `stack`, `url`, `thumbnail`). Um projeto ainda sem demo entra em `projects` com `status: "in-development"`, que põe o selo "In development" no card e na página. Nos dois tipos, `details` preenche o painel que abre no hover do card (no celular, num botão "Stack & details"): a stack por camada — hospedagem incluída — e pontos curtos sobre como o projeto é feito, só com fatos do código do próprio projeto
 2. Mídia em `public/media/<slug>/` — GIFs são servidos sem reprocessamento para manter a animação
 3. URL da demo (`liveUrl`), que depende do deploy → chave nova no `.env` + leitura em `projectLinks` (`src/config/site.ts`)
 4. A demo precisa permitir o iframe do hub (ver requisitos em [Hosting](#hosting--ec2-x86--cloudflare))
@@ -221,7 +221,7 @@ push em main ──▶ release.yml: ci.yml ──▶ deploy.yml: Cloudflare Page
 | `CLOUDFLARE_ACCOUNT_ID` | ID da conta Cloudflare |
 | `SITE_URL` | `https://<domínio>` — https, sem barra no fim |
 | `BARBERSHOP_LIVE_URL` / `PHARMACY_LIVE_URL` | `https://barbershop.<domínio>` / `https://pharmacy.<domínio>` |
-| `OWNER_NAME`, `OWNER_ROLE`, `OWNER_BIO`, `OWNER_PHOTO` | Identidade (vazias mostram placeholder) |
+| `OWNER_NAME`, `OWNER_ROLE`, `OWNER_BIO`, `OWNER_PHOTO` | Identidade (vazias mostram placeholder). A foto já está no repositório: `OWNER_PHOTO=/media/owner/photo.jpg` |
 | `OWNER_GITHUB_URL`, `OWNER_LINKEDIN_URL`, `OWNER_EMAIL` | Os três links do cabeçalho — o smoke test exige os três |
 | `BARBERSHOP_API_URL` / `PHARMACY_API_URL` | Só para o `e2e-production.yml`: `https://barbershop-api.<domínio>` / `https://pharmacy-api.<domínio>` |
 | `PAGES_PROJECT` | Nome do projeto do Pages. **É o interruptor do deploy: definir por último** |
@@ -305,7 +305,7 @@ HospitalityApp (`status: "in-development"`) ocupa a vaga do antigo placeholder P
 3. ~~Implementar Home + página de projeto~~ → com demo embedada, read-me e galeria
 4. ~~Criar o perfil `Portfolio` no BarberShop~~ → InMemory + Redis pequeno, reset atômico, logins de demo
 5. ~~Publicar as demos~~ → `BarberShop-Demo` e `Pharmacy-System-Demo`, públicos (28/11/2026); Pharmacy entrou no hub no lugar do Project Two
-6. Preencher o `.env`: nome, cargo, bio, foto (GitHub, LinkedIn e email já preenchidos no `.env` local — repetir no do deploy)
+6. Preencher o `.env`: nome, cargo e bio (foto, GitHub, LinkedIn e email já preenchidos no `.env` local — repetir no do deploy). Formação e habilidades ficam no código (`src/components/About.tsx`)
 7. ~~Screenshots do BarberShop e do Pharmacy~~ (30/11/2026); ~~Project Three~~ → HospitalityApp, em desenvolvimento (05/12/2026)
 8. ~~Export estático do hub~~ e ~~CI/CD~~ (05/12/2026) → falta só a configuração única da Cloudflare e do GitHub, em [CI/CD](#cicd)
 9. Registrar o domínio e colocar o DNS na Cloudflare

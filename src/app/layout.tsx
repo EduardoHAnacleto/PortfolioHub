@@ -6,23 +6,25 @@ import { site } from "@/config/site";
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
+const description = "Explore and test my projects live: no setup, no cloning.";
+
 export const metadata: Metadata = {
   // Relative OpenGraph images resolve against this — see NEXT_PUBLIC_SITE_URL.
   metadataBase: new URL(site.url),
-  title: "PortfolioHub",
-  description: "Explore and test my projects live — no setup, no cloning.",
+  title: site.title,
+  description,
   openGraph: {
-    title: "PortfolioHub",
-    description: "Explore and test my projects live — no setup, no cloning.",
-    siteName: "PortfolioHub",
+    title: site.title,
+    description,
+    siteName: site.title,
     type: "website",
     locale: "en_US",
     images: [{ url: "/media/portfoliohub/hero.png", width: 1280, height: 840 }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "PortfolioHub",
-    description: "Explore and test my projects live — no setup, no cloning.",
+    title: site.title,
+    description,
     images: ["/media/portfoliohub/hero.png"],
   },
 };
