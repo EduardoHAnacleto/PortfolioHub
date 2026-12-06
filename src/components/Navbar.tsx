@@ -8,9 +8,10 @@ export default function Navbar() {
     <header className="fixed top-0 left-0 right-0 z-50 border-b border-zinc-800/60 bg-zinc-950/80 backdrop-blur-sm">
       {/* The text is in the system's font, so its width depends on the visitor's
           platform: Linux's (as on CI) runs about a fifth wider than Windows'.
-          Below 360px the margins, the gaps and the name tighten so that even
-          that one fits; gap-2 keeps the name off the links at any width. */}
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 max-[359px]:px-3 flex items-center justify-between gap-2 h-14">
+          On a phone (below 400px) the margins, the gaps and the name tighten so
+          that even that one fits, About included from 360px; gap-2 keeps the
+          name off the links at any width. */}
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 max-[399px]:px-3 flex items-center justify-between gap-2 h-14">
         {/* The owner's name over the site's, as in the hero. Stacked, it fits a
             360 px phone beside the links, where one line would not. */}
         <Link
@@ -18,13 +19,13 @@ export default function Navbar() {
           aria-label={`${owner.name} Portfolio Hub`}
           className="flex shrink-0 flex-col whitespace-nowrap leading-tight"
         >
-          <span className="text-sm max-[359px]:text-[13px] font-semibold text-zinc-100">{owner.name}</span>
+          <span className="text-sm max-[399px]:text-[13px] font-semibold text-zinc-100">{owner.name}</span>
           <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-accent">
             Portfolio Hub
           </span>
         </Link>
 
-        <nav className="flex items-center gap-3 sm:gap-6 max-[359px]:gap-2 text-sm text-zinc-400">
+        <nav className="flex items-center gap-3 sm:gap-6 max-[399px]:gap-2 text-sm text-zinc-400">
           {/* Below 360px the logo and five links do not fit; About gives way, as its
               section starts right under the hero anyway. */}
           <ScrollLink
