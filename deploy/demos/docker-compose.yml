@@ -1,0 +1,136 @@
+# The two portfolio demo APIs on one small Lightsail instance.
+#
+# Nothing here publishes a port. The only way in for HTTP is the Cloudflare
+# Tunnel run by `cloudflared`, which dials OUT to Cloudflare and carries the
+# requests for barbershop-api.<domain> and pharmacy-api.<domain> back to the
+# services below. The Lightsail firewall keeps SSH alone. That is also what
+# makes it safe for the APIs to trust the forwarded client address: no one but
+# the tunnel can reach them to forge one.
+#
+# The fronts and the hub are static files on Cloudflare Pages; nothing is built
+# here either. The images are the ones each demo repository publishes on every
+# push to its main (public on GHCR, pulled without logging in).
+#
+#   docker compose pull && docker compose up -d     # start, or update
+#   docker compose ps                               # all four healthy?
+#
+# deploy/README.md has the whole sequence. Values come from .env next to this
+# file; the `:?` guards stop compose at load time with the missing variable's
+# name instead of failing somewhere later.
+name: portfolio-demos
+
+# Docker keeps each container's output in a JSON file that, by default, grows
+# until the disk is full. Three files of 10 MB per service, rotated.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+
+  barbershop-redis:
+    logging: *logging
+    image: redis:7-alpine
+    # Cache only: nothing is persisted, and a hard memory cap with LRU eviction
+    # keeps it tiny. The demo empties it on every reset.
+    command:
+      - redis-server
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 32mb
+      - --maxmemory-policy
+      - allkeys-lru
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  barbershop-api:
+    logging: *logging
+    # `latest` follows BarberShop-Demo's main. To stay on one build, or go back
+    # to one, set BARBERSHOP_API_IMAGE to its sha-<short> tag in .env.
+    image: ${BARBERSHOP_API_IMAGE:-ghcr.io/eduardohanacleto/barbershop-demo-api:latest}
+    environment:
+      ASPNETCORE_ENVIRONMENT: Portfolio
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Redis: barbershop-redis:6379
+      # Fixed, so the demo logins stay signed in across resets and restarts.
+      # Its own key: a token one API signed must not open the other.
+      Jwt__Key: ${BARBERSHOP_JWT_KEY:?set it in .env, see .env.example}
+      # The front, and the hub that embeds it.
+      Cors__AllowedOrigins: https://barbershop.${DOMAIN:?set it in .env, see .env.example},https://${DOMAIN:?set it in .env, see .env.example}
+      Frontend__BaseUrl: https://barbershop.${DOMAIN:?set it in .env, see .env.example}
+      Demo__ResetIntervalHours: "6"
+      Shop__TimeZone: Pacific/Auckland
+      # Workstation GC: one small heap instead of one per core.
+      DOTNET_gcServer: "0"
+    mem_limit: 384m
+    depends_on:
+      barbershop-redis:
+        condition: service_healthy
+    healthcheck:
+      # The aspnet base image ships without curl/wget; bash's /dev/tcp is enough.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8080
+          && printf 'GET /health HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3
+          && grep -q Healthy <&3
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+
+  pharmacy-api:
+    logging: *logging
+    # `latest` follows Pharmacy-System-Demo's main; PHARMACY_API_IMAGE pins one.
+    image: ${PHARMACY_API_IMAGE:-ghcr.io/eduardohanacleto/pharmacy-demo-backend:latest}
+    environment:
+      ASPNETCORE_ENVIRONMENT: Portfolio
+      Jwt__SigningKey: ${PHARMACY_JWT_KEY:?set it in .env, see .env.example}
+      Cors__AllowedOrigins: https://pharmacy.${DOMAIN:?set it in .env, see .env.example}
+      # The images the demo admin uploads are served by the API itself, so
+      # their URLs carry its public origin.
+      Storage__PublicBaseUrl: https://pharmacy-api.${DOMAIN:?set it in .env, see .env.example}
+      # Behind the tunnel every request comes from cloudflared; the visitor's
+      # address is in this header. Without it the per-IP sign-in limit would be
+      # one limit shared by everyone.
+      Proxy__ClientIpHeader: CF-Connecting-IP
+      Demo__ResetIntervalHours: "6"
+      DOTNET_gcServer: "0"
+    mem_limit: 320m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:80/health/ready || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  cloudflared:
+    logging: *logging
+    # Same version as the Pharmacy-System production host.
+    image: cloudflare/cloudflared:2026.11.2
+    # The routes live in the Cloudflare dashboard (Networking > Tunnels > the
+    # tunnel > Routes > Published application):
+    #   barbershop-api.<domain>  ->  http://barbershop-api:8080
+    #   pharmacy-api.<domain>    ->  http://pharmacy-api:80
+    # The token is the tunnel's whole credential; it lives in .env only.
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set it in .env, see .env.example}
+    mem_limit: 128m
+    depends_on:
+      - barbershop-api
+      - pharmacy-api
+    restart: unless-stopped

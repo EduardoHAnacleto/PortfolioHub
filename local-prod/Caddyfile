@@ -1,7 +1,7 @@
 # Local stand-in for the production edge (Cloudflare + Cloudflare Tunnel).
 #
 # One domain with flat subdomains, each routed to a container on its stack's
-# Docker network — the same routing cloudflared will do on the EC2 host. The
+# Docker network: the same routing cloudflared will do on the Lightsail host. The
 # names end in .localhost, which every browser resolves to this machine, so no
 # hosts file is needed. See README.md in this folder.
 {
