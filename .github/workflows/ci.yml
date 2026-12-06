@@ -79,10 +79,13 @@ jobs:
           cache: npm
 
       # Stand-ins, not the owner's details: the tests check each link's shape,
-      # not its address. No demo URLs, so no project page embeds anything.
+      # not its address. No demo URLs, so no project page embeds anything. The
+      # name is a little wider than the owner's, so the 320px header test sees
+      # what production shows (without one, the short "Your Name" always fit).
       - name: Write the build's .env
         run: |
           cat > .env <<'EOF'
+          NEXT_PUBLIC_OWNER_NAME=Alexandra M. Moreira
           NEXT_PUBLIC_SITE_URL=http://localhost:3010
           NEXT_PUBLIC_OWNER_GITHUB_URL=https://github.com/example
           NEXT_PUBLIC_OWNER_LINKEDIN_URL=https://www.linkedin.com/in/example
