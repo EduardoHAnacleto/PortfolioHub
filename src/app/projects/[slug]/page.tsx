@@ -4,7 +4,9 @@ import type { Metadata } from "next";
 import { projects } from "@/data/projects";
 import ProjectFrame from "@/components/ProjectFrame";
 import ProjectReadme from "@/components/ProjectReadme";
+import Footer from "@/components/Footer";
 import { ArrowUpRight } from "@/components/icons";
+import { site } from "@/config/site";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -24,10 +26,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const preview = project.thumbnail ?? project.media?.find((m) => m.type === "image")?.src;
 
   return {
-    title: `${project.name} — PortfolioHub`,
+    title: `${project.name} | ${site.title}`,
     description: project.shortDescription,
     openGraph: {
-      title: `${project.name} — PortfolioHub`,
+      title: `${project.name} | ${site.title}`,
       description: project.shortDescription,
       type: "article",
       ...(preview ? { images: [{ url: preview }] } : {}),
@@ -107,6 +109,7 @@ export default async function ProjectPage({ params }: Props) {
 
         <ProjectReadme project={project} />
       </main>
+      <Footer />
     </div>
   );
 }

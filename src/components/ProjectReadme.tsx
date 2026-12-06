@@ -1,4 +1,5 @@
 import MediaGallery from "./MediaGallery";
+import ResaleNotice from "./ResaleNotice";
 import { InDevelopmentBadge } from "./ProjectCard";
 import type { Project } from "@/data/projects";
 import { ArrowUpRight } from "@/components/icons";
@@ -117,6 +118,7 @@ export default function ProjectReadme({ project }: { project: Project }) {
             )
           )}
         </div>
+        <ResaleNotice className="mt-5 max-w-3xl" />
       </section>
     </article>
   );

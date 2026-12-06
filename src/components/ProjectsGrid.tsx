@@ -1,6 +1,7 @@
 import { productionSites, projects } from "@/data/projects";
 import ProductionCard from "./ProductionCard";
 import ProjectCard from "./ProjectCard";
+import ResaleNotice from "./ResaleNotice";
 
 export default function ProjectsGrid() {
   // A production card with no URL has nowhere to go, so it waits for one.
@@ -69,11 +70,12 @@ export default function ProjectsGrid() {
             intro={
               <>
                 <span className="text-zinc-300">Built to show the work.</span> Complete projects
-                running as self-contained demos, with sample data that resets on its own — open one
+                running as self-contained demos, with sample data that resets on its own. Open one
                 and test it live, no installs required.
               </>
             }
             grid={hasLive ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"}
+            note={<ResaleNotice plural />}
           >
             {projects.map((project) => (
               <ProjectCard key={project.slug} project={project} />
@@ -96,6 +98,7 @@ function Group({
   intro,
   grid,
   live = false,
+  note,
   className,
   children,
 }: {
@@ -106,6 +109,8 @@ function Group({
   /** The cards' own grid columns, which depend on the panel's width. */
   grid: string;
   live?: boolean;
+  /** Small print under the cards, about all of them. */
+  note?: React.ReactNode;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -128,6 +133,7 @@ function Group({
       </div>
       <p className="text-zinc-400 text-sm mb-6 max-w-2xl">{intro}</p>
       <div className={`grid gap-6 ${grid}`}>{children}</div>
+      {note && <div className="mt-6 border-t border-zinc-800 pt-4">{note}</div>}
     </section>
   );
 }

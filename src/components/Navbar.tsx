@@ -7,9 +7,17 @@ export default function Navbar() {
   return (
     <header className="fixed top-0 left-0 right-0 z-50 border-b border-zinc-800/60 bg-zinc-950/80 backdrop-blur-sm">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 flex items-center justify-between h-14">
-        <Link href="/" className="font-mono text-sm font-semibold tracking-wider">
-          <span className="text-accent">portfolio</span>
-          <span className="text-zinc-100">.hub</span>
+        {/* The owner's name over the site's, as in the hero. Stacked, it fits a
+            360 px phone beside the links, where one line would not. */}
+        <Link
+          href="/"
+          aria-label={`${owner.name} Portfolio Hub`}
+          className="flex shrink-0 flex-col whitespace-nowrap leading-tight"
+        >
+          <span className="text-sm font-semibold text-zinc-100">{owner.name}</span>
+          <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-accent">
+            Portfolio Hub
+          </span>
         </Link>
 
         <nav className="flex items-center gap-3 sm:gap-6 text-sm text-zinc-400">

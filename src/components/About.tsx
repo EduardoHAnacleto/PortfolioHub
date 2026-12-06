@@ -1,13 +1,16 @@
 import Image from "next/image";
 import { owner } from "@/config/site";
-import { EmailIcon, GitHubIcon, LinkedInIcon } from "@/components/icons";
+import { EmailIcon, GitHubIcon, GraduationCapIcon, LinkedInIcon } from "@/components/icons";
 
 const skills: Record<string, string[]> = {
   Frontend: ["Vue.js", "Nuxt.js", "Next.js", "React", "TypeScript", "Tailwind CSS"],
-  Backend: [".NET", "C#", "Node.js", "REST APIs"],
-  DevOps: ["Docker", "Nginx", "Linux", "CI/CD"],
-  Database: ["SQL Server", "PostgreSQL", "Redis", "EF Core"],
+  Backend: [".NET", "C#", "Python", "Node.js", "REST APIs"],
+  "Cloud & DevOps": ["AWS", "Azure", "Docker", "Nginx", "Linux", "CI/CD"],
+  Database: ["SQL Server", "PostgreSQL", "MySQL", "Redis", "EF Core"],
 };
+
+/** Highest first. */
+const education = ["Master of Information Technology", "Bachelor of Information Systems"];
 
 export default function About() {
   return (
@@ -39,6 +42,18 @@ export default function About() {
             <h2 className="text-3xl font-bold text-zinc-100 mb-1">{owner.name}</h2>
             <p className="text-accent font-mono text-sm mb-5">{owner.role}</p>
             <p className="text-zinc-400 leading-relaxed max-w-2xl mb-6">{owner.bio}</p>
+
+            <h3 className="text-zinc-500 font-mono text-[10px] tracking-[0.2em] uppercase mb-2">
+              Education
+            </h3>
+            <ul className="flex flex-col gap-2 mb-6">
+              {education.map((degree) => (
+                <li key={degree} className="flex items-center gap-2.5 text-sm text-zinc-300">
+                  <GraduationCapIcon className="w-4 h-4 text-accent shrink-0" />
+                  {degree}
+                </li>
+              ))}
+            </ul>
 
             {/* Each link appears only once it is set in .env */}
             <div className="flex flex-wrap gap-3">

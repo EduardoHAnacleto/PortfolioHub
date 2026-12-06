@@ -165,6 +165,40 @@ test.describe("the hub on a phone", () => {
     });
   }
 
+  test("a card's stack and details open under it from a button, within the screen", async ({ page }) => {
+    await page.goto("/");
+
+    // No hover on a touch screen: each card has a button instead.
+    for (const [group, name, fact] of [
+      ["#projects-production", "Kulumi", "AWS EC2"],
+      ["#projects-portfolio", "BarberShop", "SignalR"],
+    ] as const) {
+      const card = page.locator(`${group} a`, { hasText: name });
+      const id = await card.getAttribute("aria-describedby");
+      const button = page.locator(`button[aria-controls="${id}"]`);
+      const panel = page.locator(`#${id}`);
+
+      await button.scrollIntoViewIfNeeded();
+      await expect(button).toHaveAttribute("aria-expanded", "false");
+      await expect(panel).toBeHidden();
+
+      await button.click();
+      await expect(button).toHaveAttribute("aria-expanded", "true");
+      await expect(panel.getByText(fact, { exact: true })).toBeVisible();
+      await expectWithin(panel, screen(page), `${name}'s panel`);
+      await expectNoSidewaysScroll(page, `the home page with ${name}'s panel open`);
+
+      // In place, right under its button.
+      const buttonBox = (await button.boundingBox())!;
+      const panelBox = (await panel.boundingBox())!;
+      expect(panelBox.y, `${name}'s panel under its button`).toBeGreaterThanOrEqual(buttonBox.y + buttonBox.height);
+      await snapshot(page, `details-${name.toLowerCase()}`);
+
+      await button.click();
+      await expect(panel).toBeHidden();
+    }
+  });
+
   test("the page of a project in development fits, its badge beside the name", async ({ page }) => {
     await page.goto("/projects/hospitalityapp");
 
@@ -187,7 +221,7 @@ test.describe("the hub on a small phone", () => {
     await expect(header.getByRole("link", { name: "About" })).toBeHidden();
 
     const items = [
-      header.getByRole("link", { name: "portfolio.hub" }),
+      header.getByRole("link", { name: /Portfolio Hub$/ }),
       ...["Projects", "GitHub", "LinkedIn", "Email"].map((name) => header.getByRole("link", { name })),
     ];
     const boxes = [];

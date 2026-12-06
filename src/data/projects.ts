@@ -39,6 +39,19 @@ export interface Project {
   restrictions?: string[];
 
   media?: ProjectMedia[];
+
+  /** The card's dropdown: the whole stack and how the project is built. */
+  details?: CardDetails;
+}
+
+/**
+ * What a card shows on hover (on a touch screen, behind a button): the stack
+ * layer by layer — hosting included — then short, factual points about how the
+ * project is built and run. Facts from the project's own code, nothing aspirational.
+ */
+export interface CardDetails {
+  layers: { layer: string; items: string[] }[];
+  points: string[];
 }
 
 export const projects: Project[] = [
@@ -53,6 +66,23 @@ export const projects: Project[] = [
     githubUrl: "https://github.com/EduardoHAnacleto/BarberShop-Demo",
     liveUrl: projectLinks.barbershop.liveUrl,
     thumbnail: "/media/barbershop/landing.png",
+    details: {
+      layers: [
+        { layer: "Web", items: ["Nuxt 3", "Vue 3", "Pinia", "Tailwind CSS", "Chart.js", "PWA"] },
+        { layer: "API", items: [".NET 10", "C#", "EF Core 10", "SignalR", "AutoMapper"] },
+        { layer: "Data", items: ["SQL Server 2022", "Redis 7", "EF Core InMemory (demo)"] },
+        { layer: "Ops", items: ["Docker", "GitHub Actions", "OpenTelemetry", "Prometheus", "Grafana"] },
+        { layer: "Tests", items: ["xUnit", "Moq", "Vitest", "Playwright", "Lighthouse"] },
+      ],
+      points: [
+        "Clean Architecture, with Repository, Unit of Work and the Result pattern",
+        "Eight SignalR hubs keep the client, barber and admin screens in sync as bookings change",
+        "No double bookings: a per-barber lock in SQL Server, backed by a filtered unique index",
+        "Redis cache invalidated after each commit; JWT and Google sign-in, rate-limited per IP",
+        "An admin dashboard with charts, a barber portal and a client area, with loyalty, waitlist, recurring bookings and reviews",
+        "Demo data reseeded every 6 hours into a fresh store, swapped in with no downtime",
+      ],
+    },
     highlights: [
       "Clean Architecture with a clear domain, application and infrastructure split",
       "JWT authentication with separate roles for administrators, barbers and clients",
@@ -104,12 +134,28 @@ export const projects: Project[] = [
     shortDescription:
       "White-label promotions storefront with WhatsApp ordering and an admin panel. Runs in production at a pharmacy in Brazil.",
     description:
-      "An online storefront for shops that want to show their promotions and take orders over WhatsApp — with no online payment and no customer personal data stored on the server. Nothing in the code is specific to one shop: name, branding, address, currency, language, delivery rules, opening hours and checkout fields are all data, edited from an admin screen. It runs behind Cloudflare: the Vue 3 + TypeScript storefront on Pages, images in R2, public reads cached at the edge, and an ASP.NET Core 9 API with EF Core on a small server behind a Cloudflare Tunnel, deployed continuously from CI. The demo embedded here is a sandbox copy set up as a fictional New Zealand pharmacy, so nothing you do in it reaches the real shop.",
+      "An online storefront for shops that want to show their promotions and take orders over WhatsApp, with no online payment and no customer personal data stored on the server. Nothing in the code is specific to one shop: name, branding, address, currency, language, delivery rules, opening hours and checkout fields are all data, edited from an admin screen. It runs behind Cloudflare: the Vue 3 + TypeScript storefront on Pages, images in R2, public reads cached at the edge, and an ASP.NET Core 9 API with EF Core on a small server behind a Cloudflare Tunnel, deployed continuously from CI. The demo embedded here is a sandbox copy set up as a fictional New Zealand pharmacy, so nothing you do in it reaches the real shop.",
     stack: ["Vue.js", "TypeScript", ".NET", "C#", "EF Core", "MySQL", "Cloudflare", "Docker"],
     githubUrl: "https://github.com/EduardoHAnacleto/Pharmacy-System-Demo",
     liveUrl: projectLinks.pharmacy.liveUrl,
     productionUrl: farmaVilmoUrl,
     thumbnail: "/media/pharmacy/storefront.png",
+    details: {
+      layers: [
+        { layer: "Web", items: ["Vue 3", "TypeScript", "Vite", "Pinia", "vue-i18n", "Bootstrap 5"] },
+        { layer: "API", items: ["ASP.NET Core 9", "C#", "EF Core 9"] },
+        { layer: "Data", items: ["EF Core InMemory (demo)", "MySQL 8.4 (production)"] },
+        { layer: "Ops", items: ["Docker", "GitHub Actions", "Cloudflare"] },
+        { layer: "Tests", items: ["xUnit", "Testcontainers", "Vitest", "Playwright"] },
+      ],
+      points: [
+        "The code of the live FarmaVilmo storefront, run as a sandbox: a fictional pharmacy with 16 offers and a month of orders, reset every 6 hours",
+        "The admin login is public: offers, categories, image upload, insights with a conversion funnel and sales, CSV export",
+        "Checkout hands the order to WhatsApp; customer details never reach the server, and a test keeps it that way",
+        "Public reads are cacheable at the edge for under a minute, so an admin change is live on the storefront's next load",
+        "Rate limits per visitor, keyed on the client IP Cloudflare passes on",
+      ],
+    },
     highlights: [
       "Privacy by construction: customer details stay in the visitor's browser and the WhatsApp message, and a test fails the build if the data model gains a column for them",
       "Built for the edge: public reads cached by Cloudflare, images on R2, and an API host that only sees writes, the admin and one request per URL a minute",
@@ -124,7 +170,7 @@ export const projects: Project[] = [
     ],
     restrictions: [
       "The hosted demo runs on EF Core InMemory and resets every 6 hours to a seeded fictional shop",
-      "The admin login is public (demo / portfolio-demo) — everything you change is undone at the next reset",
+      "The admin login is public (demo / portfolio-demo), and everything you change is undone at the next reset",
       "A reset can sign the admin out; sign in again with the same login",
       "Checkout shows the WhatsApp message instead of opening WhatsApp; the shop's number is fictional",
     ],
@@ -161,7 +207,7 @@ export const projects: Project[] = [
     shortDescription:
       "This hub. A single place where recruiters can read about each project and test it live, with no setup.",
     description:
-      "PortfolioHub is the site you are reading right now. It removes the friction between a recruiter and a portfolio: instead of cloning repositories or hunting for scattered deploys, every project gets a page with a written overview, screenshots, and — where a deployment exists — an embedded live instance of its demo. Built as a Next.js App Router application exported to static files, and published to Cloudflare's edge by a GitHub Actions pipeline that tests every change before it ships.",
+      "PortfolioHub is the site you are reading right now. It removes the friction between a recruiter and a portfolio: instead of cloning repositories or hunting for scattered deploys, every project gets a page with a written overview, screenshots and, where a deployment exists, an embedded live instance of its demo. Built as a Next.js App Router application exported to static files, and published to Cloudflare's edge by a GitHub Actions pipeline that tests every change before it ships.",
     stack: [
       "Next.js",
       "React",
@@ -174,6 +220,20 @@ export const projects: Project[] = [
     ],
     githubUrl: "https://github.com/EduardoHAnacleto/PortfolioHub",
     thumbnail: "/media/portfoliohub/hero.png",
+    details: {
+      layers: [
+        { layer: "Web", items: ["Next.js 15", "React 19", "TypeScript", "Tailwind CSS"] },
+        { layer: "Cloud", items: ["Cloudflare Pages"] },
+        { layer: "Ops", items: ["GitHub Actions", "wrangler", "Docker", "Caddy"] },
+        { layer: "Tests", items: ["Playwright"] },
+      ],
+      points: [
+        "A static export: every page built ahead of time and served from Cloudflare's CDN, with no server to run",
+        "Every pull request: lint, types, then end-to-end tests on a desktop and two phones, against the Docker image",
+        "Every merge deploys, then runs the same tests against the live site; any earlier commit can be redeployed",
+        "Each demo is checked for reachability before it is embedded, and no other site may frame the hub",
+      ],
+    },
     highlights: [
       "A static export: every page is generated at build time and served from Cloudflare's CDN, with no server to run",
       "Reachability pre-flight before embedding a demo, so a dead project never shows a browser error page",
@@ -187,7 +247,7 @@ export const projects: Project[] = [
       "Documenting a project's constraints before they are discovered by accident",
     ],
     restrictions: [
-      "The hub does not embed itself — this project has an overview only",
+      "The hub does not embed itself, so this project has an overview only",
       "Embedded demos must allow framing; a project sending X-Frame-Options: DENY renders blank",
     ],
     media: [
@@ -240,7 +300,7 @@ export const projects: Project[] = [
     shortDescription:
       "Workforce platform for a hospitality staffing business in New Zealand: casual staff rostered to events, attendance and invoicing, on the web and on phones.",
     description:
-      "A bespoke workforce platform for a hospitality staffing business in New Zealand, now being built. The business keeps its own pool of casual staff and rosters them to catering and banquet events, and the platform covers that cycle end to end: recruiting and onboarding workers with their credentials and right to work, clients ordering staff for an event, inviting and confirming a team that is legally eligible for every shift, attendance recorded twice — by the worker and by the client — and reconciled, then pay and an invoice per rostered hour. Its three audiences — the business's own staff, its clients and its workers — each have their own area, on a Nuxt website and in an Expo app for Android and iOS. Behind them, a .NET modular monolith runs as three API hosts, one per audience, and a Jobs host for background work, over PostgreSQL and Redis. The source is private; this page describes the idea and how it is being built.",
+      "A bespoke workforce platform for a hospitality staffing business in New Zealand, now being built. The business keeps its own pool of casual staff and rosters them to catering and banquet events, and the platform covers that cycle end to end: recruiting and onboarding workers with their credentials and right to work, clients ordering staff for an event, inviting and confirming a team that is legally eligible for every shift, attendance recorded twice (by the worker and by the client) and reconciled, then pay and an invoice per rostered hour. Its three audiences (the business's own staff, its clients and its workers) each have their own area, on a Nuxt website and in an Expo app for Android and iOS. Behind them, a .NET modular monolith runs as three API hosts, one per audience, and a Jobs host for background work, over PostgreSQL and Redis. The source is private; this page describes the idea and how it is being built.",
     stack: [
       ".NET",
       "C#",
@@ -256,6 +316,21 @@ export const projects: Project[] = [
       "Cloudflare",
     ],
     sourcePrivate: true,
+    details: {
+      layers: [
+        { layer: "Web", items: ["Nuxt", "Vue.js", "TypeScript"] },
+        { layer: "Mobile", items: ["Expo", "React Native"] },
+        { layer: "API", items: [".NET", "C#", "SignalR"] },
+        { layer: "Data", items: ["PostgreSQL", "Redis"] },
+        { layer: "Cloud", items: ["AWS", "Cloudflare"] },
+      ],
+      points: [
+        "A modular monolith: one database schema per module, and architecture tests that fail when one module reaches into another",
+        "One API host per audience plus a Jobs host, with live updates over SignalR on a Redis backplane",
+        "Every feature on the web and on phones; attendance keeps working offline",
+        "A quality gate on every push: 95% test coverage and mutation testing of the domain",
+      ],
+    },
     highlights: [
       "A modular monolith: one PostgreSQL schema per module, and architecture tests that fail when one module reaches into another's internals",
       "One API host per audience plus a Jobs host, so a crash or a bad deploy of one leaves the others serving; live updates over SignalR with a Redis backplane",
@@ -288,6 +363,8 @@ export interface ProductionSite {
   /** Where the card goes. Unset hides the card, since it has nowhere else to go. */
   url?: string;
   thumbnail?: string;
+  /** The card's dropdown: the whole stack and how the product is built and run. */
+  details?: CardDetails;
 }
 
 export const productionSites: ProductionSite[] = [
@@ -295,10 +372,29 @@ export const productionSites: ProductionSite[] = [
     slug: "kulumi",
     name: "Kulumi",
     shortDescription:
-      "Community listings for migrant communities in New Zealand — services, events, jobs and businesses from your own community, in your own language.",
+      "Community listings for migrant communities in New Zealand: services, events, jobs and businesses from your own community, in your own language.",
     stack: ["Nuxt.js", "Vue.js", ".NET", "C#", "PostgreSQL", "Redis", "Expo", "Cloudflare"],
     url: "https://kulumi.app",
     thumbnail: "/media/kulumi/home.png",
+    details: {
+      layers: [
+        { layer: "Web", items: ["Nuxt 3", "Vue 3", "TypeScript", "Pinia", "Tailwind CSS", "PWA"] },
+        { layer: "Mobile", items: ["Expo", "React Native", "Expo Router", "TanStack Query"] },
+        { layer: "API", items: [".NET 9", "C#", "EF Core", "SignalR"] },
+        { layer: "Data", items: ["PostgreSQL", "Redis"] },
+        { layer: "Cloud", items: ["Cloudflare Workers", "AWS EC2", "Cloudflare Tunnel", "Cloudflare R2", "Azure Translator"] },
+        { layer: "Ops", items: ["Docker", "GitHub Actions", "Sentry", "OpenTelemetry", "Grafana"] },
+      ],
+      points: [
+        "The web app renders on Cloudflare Workers; the API runs on AWS EC2 behind a Cloudflare Tunnel, with no inbound port open",
+        "A .NET modular monolith: nine modules that talk only through contracts, and an outbox with retries and a dead-letter queue",
+        "Live notifications over SignalR, plus web and Expo push; background workers for expiry, digests and geocoding",
+        "Redis for caching, distributed locks and rate limits that fail closed",
+        "An admin panel for moderation, verifications, billing and translations (batched through Azure Translator), and an analytics console for businesses",
+        "Responsive web and native apps in 25 languages, right-to-left included; sign-in with email, Google or Apple",
+        "CI gates: 98% .NET test coverage, Playwright and Lighthouse on the web, Maestro on phones, weekly k6 load tests",
+      ],
+    },
   },
   {
     slug: "pharmacy",
@@ -308,5 +404,24 @@ export const productionSites: ProductionSite[] = [
     stack: ["Vue.js", "TypeScript", ".NET", "C#", "MySQL", "Cloudflare", "Docker"],
     url: farmaVilmoUrl,
     thumbnail: "/media/farmavilmo/home.png",
+    details: {
+      layers: [
+        { layer: "Web", items: ["Vue 3", "TypeScript", "Vite", "Pinia", "vue-i18n", "Bootstrap 5"] },
+        { layer: "API", items: ["ASP.NET Core 9", "C#", "EF Core 9"] },
+        { layer: "Data", items: ["MySQL 8.4"] },
+        { layer: "Cloud", items: ["Cloudflare Pages", "AWS Lightsail", "Cloudflare R2", "Cloudflare Tunnel"] },
+        { layer: "Ops", items: ["Docker", "GitHub Actions", "Trivy", "OpenTelemetry"] },
+        { layer: "Tests", items: ["xUnit", "Testcontainers", "Vitest", "Playwright"] },
+      ],
+      points: [
+        "The storefront is static on Cloudflare Pages; the API runs on AWS Lightsail behind a Cloudflare Tunnel",
+        "Public reads cached at Cloudflare's edge, so an admin change is live within a minute; images served straight from R2",
+        "Orders go out over WhatsApp: no online payment and no customer data on the server, and a test fails the build if the data model gains a personal-data column",
+        "An admin panel: offers, categories, branding and opening hours, image upload, insights with a conversion funnel and sales, CSV export, an audit trail",
+        "Rotating refresh tokens in HttpOnly cookies, PBKDF2 password hashing and per-IP rate limits",
+        "Every push to main: CI, an image scan, then a deploy to Lightsail with a database backup and automatic rollback",
+        "Responsive, in Portuguese and English, with a day/night theme",
+      ],
+    },
   },
 ];
