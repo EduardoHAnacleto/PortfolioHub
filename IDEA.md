@@ -136,7 +136,7 @@ Pontos importantes:
 
 | Peça | Onde | Por quê |
 |------|------|---------|
-| PortfolioHub + fronts das demos | Cloudflare Pages, plano gratuito | Arquivos estáticos na CDN: sem servidor, sem cold start, HTTPS automático. O hub sai pelo GitHub Actions; os fronts das demos, pelo build do próprio Pages a partir do Git |
+| PortfolioHub + fronts das demos | Cloudflare, plano gratuito: o hub no Pages, os fronts das demos como Workers só de arquivos estáticos | Arquivos estáticos na CDN: sem servidor, sem cold start, HTTPS automático. O hub sai pelo GitHub Actions; os fronts das demos, pelo Workers Builds a partir do Git (06/12/2026: o painel da Cloudflare só cria projetos com build pelo Git como Worker) |
 | APIs do BarberShop (+ um Redis pequeno) e do Pharmacy (sem Redis) | Uma instância Lightsail de 1 GB (x86), **separada da FarmaVilmo** | Consumo medido cabe com folga. Separada porque a produção da farmácia tem dados reais, e as demos têm logins de admin públicos |
 | Entrada das APIs | Cloudflare Tunnel (`cloudflared` na instância) | Nenhuma porta HTTP aberta: o firewall do Lightsail só deixa a SSH; o HTTPS termina na Cloudflare |
 | Domínio | Um só, com DNS na Cloudflare | Ver "Por que um domínio só" abaixo |
@@ -178,8 +178,8 @@ Somando `cloudflared`, Docker e o sistema, cabe em 1 GB, com 2 GB de swap de mar
 | Onde | Variáveis |
 |------|-----------|
 | Lightsail — as duas APIs (`/opt/portfolio-demos/.env`, ao lado de [`deploy/demos/docker-compose.yml`](deploy/demos/docker-compose.yml)) | `DOMAIN`, `BARBERSHOP_JWT_KEY`, `PHARMACY_JWT_KEY`, `CLOUDFLARE_TUNNEL_TOKEN`. O compose monta o resto a partir do domínio: CORS (BarberShop: o front e o hub; Pharmacy: o front), as URLs públicas (inclusive a base das URLs de imagem do Pharmacy) e `CF-Connecting-IP` como o IP do visitante |
-| Cloudflare — front BarberShop | Build do Pages pelo Git: root `frontend`, build `npx -y npm@11.13.0 ci && npm run generate:demo`, saída `.output/public`; `SKIP_DEPENDENCY_INSTALL=1` (o lockfile exige npm 11 e a imagem da Cloudflare traz npm 10), `NODE_VERSION=22`, `NUXT_PUBLIC_API_BASE=https://barbershop-api.<domínio>`, `DEMO_FRAME_ANCESTORS='self' https://<domínio>` |
-| Cloudflare — front Pharmacy | Build do Pages pelo Git, projeto `pharmacy-demo`: root `frontend`, build `npm run build`, saída `dist`; `NODE_VERSION=22`, `VITE_DEMO_MODE=true`, `VITE_API_BASE_URL=https://pharmacy-api.<domínio>`, `VITE_ENABLED_LOCALES=en-NZ,pt-BR`, `DEMO_FRAME_ANCESTORS='self' https://<domínio>`. O `frontend/wrangler.toml` da demo não tem `pages_build_output_dir`, para o build usar essas configurações do painel |
+| Cloudflare — front BarberShop | Worker `barbershop-demo` (Workers Builds pelo Git): root `frontend`, build `npx -y npm@11.13.0 ci && npm run generate:demo`, deploy `npx wrangler deploy` (pasta e fallback de SPA no `frontend/wrangler.jsonc`); variáveis de build `SKIP_DEPENDENCY_INSTALL=1` (o lockfile exige npm 11 e a imagem da Cloudflare traz npm 10), `NODE_VERSION=22`, `NUXT_PUBLIC_API_BASE=https://barbershop-api.<domínio>`, `DEMO_FRAME_ANCESTORS='self' https://<domínio>` |
+| Cloudflare — front Pharmacy | Worker `pharmacy-demo` (Workers Builds pelo Git): root `frontend`, build `npm run build`, deploy `npx wrangler deploy` (pasta e fallback de SPA no `frontend/wrangler.toml`); variáveis de build `NODE_VERSION=22`, `VITE_DEMO_MODE=true`, `VITE_API_BASE_URL=https://pharmacy-api.<domínio>`, `VITE_ENABLED_LOCALES=en-NZ,pt-BR`, `DEMO_FRAME_ANCESTORS='self' https://<domínio>` |
 | Cloudflare — PortfolioHub | Deploy pelo GitHub Actions (`deploy.yml`), com variáveis do repositório no lugar do `.env` — lista em [CI/CD](#cicd) |
 
 As chaves JWT ficam só no `.env` da instância (fora do git), uma por API: se as duas compartilhassem a mesma chave, um token emitido por uma seria aceito pela outra.
@@ -309,7 +309,7 @@ HospitalityApp (`status: "in-development"`) ocupa a vaga do antigo placeholder P
 8. ~~Export estático do hub~~ e ~~CI/CD~~ (05/12/2026) → falta só a configuração única da Cloudflare e do GitHub, em [CI/CD](#cicd)
 9. Registrar o domínio e colocar o DNS na Cloudflare
 10. Lightsail de 1 GB com o `deploy/demos/bootstrap.sh`, o `.env` (domínio, as duas chaves JWT, o token do Tunnel) e `docker compose up -d`: as duas APIs, o Redis do BarberShop e o `cloudflared` com os dois hostnames de API. Passo a passo em [`deploy/README.md`](deploy/README.md)
-11. Cloudflare: três projetos do Pages (hub, front BarberShop, front Pharmacy) com as variáveis da tabela acima e os subdomínios. Os das demos com build pelo Git; o do hub com deploy pelo `deploy.yml`
+11. Cloudflare: o projeto do Pages do hub (deploy pelo `deploy.yml`) e os Workers dos dois fronts de demo (Workers Builds pelo Git), com as variáveis da tabela acima e os subdomínios
 12. Validar em produção: iframe, logins, cookies e o reset de 6 h
 13. Iterar design e adicionar mais projetos
 

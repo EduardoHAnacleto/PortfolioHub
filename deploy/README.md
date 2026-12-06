@@ -1,9 +1,9 @@
 # Deploy: hub e fronts na Cloudflare, APIs das demos no Lightsail
 
 ```
-<domínio>                  → Cloudflare Pages   PortfolioHub            (GitHub Actions)
-barbershop.<domínio>       → Cloudflare Pages   front do BarberShop     (build do Pages, pelo Git)
-pharmacy.<domínio>         → Cloudflare Pages   front da farmácia       (build do Pages, pelo Git)
+<domínio>                  → Cloudflare Pages    PortfolioHub         (GitHub Actions)
+barbershop.<domínio>       → Cloudflare Workers  front do BarberShop  (Workers Builds, pelo Git)
+pharmacy.<domínio>         → Cloudflare Workers  front da farmácia    (Workers Builds, pelo Git)
 barbershop-api.<domínio>   → Tunnel → Lightsail: barbershop-api:8080 (+ Redis)
 pharmacy-api.<domínio>     → Tunnel → Lightsail: pharmacy-api:80
 ```
@@ -11,13 +11,15 @@ pharmacy-api.<domínio>     → Tunnel → Lightsail: pharmacy-api:80
 Só as duas APIs precisam de um processo rodando, e ficam numa instância
 pequena do Lightsail, sem nenhuma porta HTTP aberta: o `cloudflared` sai da
 instância até a Cloudflare e traz as requisições de volta. Todo o resto é
-arquivo estático no Pages, servido da borda.
+arquivo estático servido da borda da Cloudflare: o hub no Pages, os fronts das
+demos como Workers só de arquivos estáticos (*static assets*), sem código de
+servidor.
 
 Troque `<domínio>` pelo domínio do portfólio em todos os passos. Tudo fica sob
 **ele**: os cookies de sessão das demos (`bs_token` do BarberShop, `SameSite=Lax`;
 o refresh token da farmácia, `SameSite=Strict`) só viajam entre hub, front e API
 se os três forem o mesmo *site*, e subdomínios de um domínio são o mesmo site.
-Em `*.pages.dev`, dentro do iframe do hub, eles virariam cookies de terceiros e
+Em `*.pages.dev` ou `*.workers.dev`, dentro do iframe do hub, eles virariam cookies de terceiros e
 seriam bloqueados. Os subdomínios das APIs são `barbershop-api.`, e não
 `api.barbershop.`, porque o certificado gratuito da Cloudflare cobre só um nível.
 
@@ -35,7 +37,7 @@ A ordem é a destas seções: cada uma deixa pronto o que a próxima pede.
 | Peça | Custo |
 |---|---|
 | Lightsail, 1 GB, **com IPv4** (*dual-stack*) | cerca de US$ 7/mês; confira na [página de preços](https://aws.amazon.com/lightsail/pricing) |
-| Cloudflare: Pages, Tunnel, DNS, certificados | gratuitos |
+| Cloudflare: Pages, Workers (só arquivos estáticos), Tunnel, DNS, certificados | gratuitos |
 | GitHub Actions e GHCR | gratuitos (repositórios públicos) |
 | Domínio | o preço do registro; na Cloudflare Registrar, o preço de custo |
 
@@ -74,8 +76,8 @@ da Cloudflare. Se já tem em outro registrador: **Add a domain** e troque os
 nameservers lá pelos dois que a Cloudflare mostrar. Espere o status ficar
 **Active** antes de seguir.
 
-Não há nada a configurar em SSL/TLS: o Pages e o Tunnel usam certificados da
-própria Cloudflare.
+Não há nada a configurar em SSL/TLS: Pages, Workers e Tunnel usam certificados
+da própria Cloudflare.
 
 ---
 
@@ -198,30 +200,43 @@ As duas respondem `Healthy`.
 
 ---
 
-## 5. Os fronts das demos no Pages
+## 5. Os fronts das demos como Workers
 
-Os dois são construídos pelo próprio Pages, a partir do repositório da demo, a
-cada push na `main`. Não há token nem workflow para configurar.
+Cada front é um Worker só de arquivos estáticos (*static assets*), construído
+pelo Workers Builds a partir do repositório da demo a cada push na `main`. Não
+há token nem workflow para configurar. O que o `wrangler deploy` publica, e como
+(a pasta, e o fallback de SPA que manda `index.html` para links profundos como
+`/admin/workers`), está no arquivo de configuração de cada repositório:
+`frontend/wrangler.jsonc` no BarberShop, `frontend/wrangler.toml` na farmácia.
 
-Para cada um: **Workers & Pages › Create › Pages › Import an existing Git
-repository**. Na primeira vez, autorize o app da Cloudflare no GitHub só para
-os dois repositórios de demo. Depois do primeiro deploy, em **Custom domains**,
-ligue o subdomínio.
+Para cada um: **Workers & Pages › Create application › Import a repository**.
+Na primeira vez, autorize o app da Cloudflare no GitHub só para os dois
+repositórios de demo. Escolha o repositório e preencha as tabelas abaixo. O
+diretório raiz fica em *Advanced settings* (às vezes aparece como *Path*), e as
+variáveis vão como **variáveis de build** (*Build variables*). Se o formulário
+não oferecer variáveis, crie o Worker assim mesmo, adicione-as em **Settings ›
+Build › Variables and secrets** e rode o build de novo: o primeiro terá saído
+com as URLs padrão.
+
+**O nome do Worker tem que ser exatamente o `name` do arquivo de configuração**
+(`barbershop-demo`, `pharmacy-demo`); com outro nome o build falha com *The name
+in your Wrangler configuration file … must match the name of your Worker*. Um
+Worker criado antes com outro nome: apague-o (**Settings › Delete**) e crie de
+novo.
+
+Depois do primeiro deploy, ligue o subdomínio em **Settings › Domains & Routes ›
+Add › Custom domain**. A Cloudflare cria o registro DNS sozinha.
 
 ### BarberShop (`BarberShop-Demo`)
 
 | Campo | Valor |
 |---|---|
 | Project name | `barbershop-demo` |
-| Production branch | `main` |
-| Framework preset | *None* |
 | Build command | `npx -y npm@11.13.0 ci && npm run generate:demo` |
-| Build output directory | `.output/public` |
-| Root directory | `frontend` |
+| Deploy command | `npx wrangler deploy` (o padrão) |
+| Root directory / Path | `frontend` |
 
-Variáveis de ambiente (*Environment variables*):
-
-| Variável | Valor |
+| Variável de build | Valor |
 |---|---|
 | `NODE_VERSION` | `22` |
 | `SKIP_DEPENDENCY_INSTALL` | `1` |
@@ -233,20 +248,21 @@ Custom domain: `barbershop.<domínio>`.
 O lockfile do front exige o npm 11, e a imagem de build da Cloudflare traz o
 10, por isso a instalação automática fica desligada
 (`SKIP_DEPENDENCY_INSTALL`) e o comando de build instala com o npm 11
-(detalhes em `frontend/PORTFOLIO_DEMO.md` do repositório).
+(detalhes em `frontend/PORTFOLIO_DEMO.md` do repositório). O script do build
+fixa o preset estático do Nuxt: sem isso, ele detecta o Workers Builds e gera
+uma configuração de servidor que o `wrangler deploy` seguiria no lugar do
+`wrangler.jsonc`.
 
 ### Farmácia (`Pharmacy-System-Demo`)
 
 | Campo | Valor |
 |---|---|
 | Project name | `pharmacy-demo` |
-| Production branch | `main` |
-| Framework preset | *None* |
 | Build command | `npm run build` |
-| Build output directory | `dist` |
-| Root directory | `frontend` |
+| Deploy command | `npx wrangler deploy` (o padrão) |
+| Root directory / Path | `frontend` |
 
-| Variável | Valor |
+| Variável de build | Valor |
 |---|---|
 | `NODE_VERSION` | `22` |
 | `VITE_DEMO_MODE` | `true` |
@@ -256,26 +272,29 @@ O lockfile do front exige o npm 11, e a imagem de build da Cloudflare traz o
 
 Custom domain: `pharmacy.<domínio>`.
 
-O `frontend/wrangler.toml` dessa demo não tem `pages_build_output_dir` de
-propósito. Com essa chave, o Pages trataria o arquivo como a configuração do
-projeto e deixaria de lado as do painel acima. O nome `pharmacy-demo` também é
-de propósito: o projeto da loja real se chama `storefront`, e um nome de
-projeto é único na conta.
+O nome `pharmacy-demo` é de propósito: o projeto da loja real se chama
+`storefront`, e um nome é único na conta.
 
 ### Nos dois
 
 - `DEMO_FRAME_ANCESTORS` é o que deixa o hub, e só ele, embutir a demo: o build
-  escreve essa lista no `_headers` como `frame-ancestors`. Sem ela, a demo
-  aparece como uma caixa branca dentro do hub.
+  escreve essa lista no `_headers` como `frame-ancestors`, e o Worker aplica o
+  `_headers` como o Pages aplicava. Sem ela, a demo aparece como uma caixa
+  branca dentro do hub.
 - As variáveis entram no build, não no navegador em tempo de execução: depois
-  de mudar uma, refaça o deploy (**Deployments › Retry deployment**).
-- Opcional: em **Settings › Builds › Build watch paths**, incluir só
-  `frontend/*`, para um push só na API não reconstruir o front. E em **Branch
-  control**, desligar os deploys de preview, se não quiser um site por branch
-  em `*.pages.dev`.
+  de mudar uma, rode o build de novo (ou faça um push).
+- O log certo termina com `npx wrangler deploy` lendo os arquivos da pasta de
+  saída (`Read … files from the assets directory`). *Could not detect a
+  directory containing static files* quer dizer que o diretório raiz não está
+  em `frontend`.
+- Opcional: em **Settings › Build › Build watch paths**, incluir só
+  `frontend/*`, para um push só na API não reconstruir o front. Em **Branch
+  control**, as builds de branches que não são a `main` geram só versões de
+  preview; desligue-as se não quiser.
 
 Confira: `https://barbershop.<domínio>` e `https://pharmacy.<domínio>` abrem a
-demo em inglês, e o login de demo de cada uma funciona.
+demo em inglês, um link profundo recarregado (por exemplo `/admin`) não dá 404,
+e o login de demo de cada uma funciona.
 
 ---
 
@@ -350,8 +369,8 @@ roda antes, e depois do deploy um teste confere o site no ar. Até a variável
 
 ### Atualizar as APIs
 
-Um push na `main` de uma demo publica a imagem nova, e o front se reconstrói
-sozinho no Pages. A API só muda quando você manda, pelo SSH do painel:
+Um push na `main` de uma demo publica a imagem nova, e o Workers Builds
+reconstrói o front sozinho. A API só muda quando você manda, pelo SSH do painel:
 
 ```bash
 cd /opt/portfolio-demos
@@ -373,8 +392,8 @@ BARBERSHOP_API_IMAGE=ghcr.io/eduardohanacleto/barbershop-demo-api:sha-1a2b3c4
 ```
 
 e rode `docker compose up -d`. Esvazie a linha para voltar a seguir a `main`.
-No Pages, **Deployments › (um deploy antigo) › Rollback** faz o mesmo com o
-front. O hub volta com **Actions › Deploy › Run workflow** e o SHA de um commit
+No Worker de um front, **Deployments › (uma versão antiga) › Rollback** faz o
+mesmo. O hub volta com **Actions › Deploy › Run workflow** e o SHA de um commit
 antigo da `main`.
 
 ### Ver o que está rodando
