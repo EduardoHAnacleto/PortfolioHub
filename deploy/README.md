@@ -76,8 +76,13 @@ da Cloudflare. Se já tem em outro registrador: **Add a domain** e troque os
 nameservers lá pelos dois que a Cloudflare mostrar. Espere o status ficar
 **Active** antes de seguir.
 
-Não há nada a configurar em SSL/TLS: Pages, Workers e Tunnel usam certificados
-da própria Cloudflare.
+Pages, Workers e Tunnel usam certificados da própria Cloudflare; o único ajuste
+em SSL/TLS é ligar **SSL/TLS › Edge Certificates › Always Use HTTPS**. Sem ele,
+o Pages manda o hub para `https://` sozinho, mas os fronts das demos e as APIs
+respondem também em `http://`, sem criptografia. E o cookie de sessão da
+farmácia, que é `Secure` e `SameSite=Strict`, não acompanha uma página aberta
+em `http://pharmacy.` chamando `https://pharmacy-api.`: com esquemas
+diferentes, os dois endereços já não são o mesmo *site* para o navegador.
 
 ---
 
@@ -212,11 +217,24 @@ há token nem workflow para configurar. O que o `wrangler deploy` publica, e com
 Para cada um: **Workers & Pages › Create application › Import a repository**.
 Na primeira vez, autorize o app da Cloudflare no GitHub só para os dois
 repositórios de demo. Escolha o repositório e preencha as tabelas abaixo. O
-diretório raiz fica em *Advanced settings* (às vezes aparece como *Path*), e as
-variáveis vão como **variáveis de build** (*Build variables*). Se o formulário
-não oferecer variáveis, crie o Worker assim mesmo, adicione-as em **Settings ›
-Build › Variables and secrets** e rode o build de novo: o primeiro terá saído
-com as URLs padrão.
+diretório raiz fica em *Advanced settings* (às vezes aparece como *Path*).
+
+**As variáveis são de build, não do Worker.** O Worker tem dois lugares com
+nomes parecidos, e só um serve aqui:
+
+- **Settings › Build › Build variables and secrets**: as que o comando de build
+  enxerga. **As das tabelas vão aqui.**
+- **Settings › Variables and Secrets**: as do Worker em execução. Um front só
+  de arquivos estáticos não as usa. Salvar uma cria uma versão nova do Worker,
+  mas o build nunca as vê.
+
+Se o formulário de criação não oferecer variáveis, crie o Worker assim mesmo,
+adicione-as em **Settings › Build** e rode o build de novo (como, em *Nos
+dois*, abaixo). Esse primeiro build sem variáveis não serve para nada:
+
+- no BarberShop, ele falha já na instalação (o erro está explicado abaixo);
+- na farmácia, ele passa, mas gera a loja comum: sem modo demo, chamando a API
+  no próprio endereço do front e recusando ser embutida no hub.
 
 **O nome do Worker tem que ser exatamente o `name` do arquivo de configuração**
 (`barbershop-demo`, `pharmacy-demo`); com outro nome o build falha com *The name
@@ -248,10 +266,12 @@ Custom domain: `barbershop.<domínio>`.
 O lockfile do front exige o npm 11, e a imagem de build da Cloudflare traz o
 10, por isso a instalação automática fica desligada
 (`SKIP_DEPENDENCY_INSTALL`) e o comando de build instala com o npm 11
-(detalhes em `frontend/PORTFOLIO_DEMO.md` do repositório). O script do build
-fixa o preset estático do Nuxt: sem isso, ele detecta o Workers Builds e gera
-uma configuração de servidor que o `wrangler deploy` seguiria no lugar do
-`wrangler.jsonc`.
+(detalhes em `frontend/PORTFOLIO_DEMO.md` do repositório). Um log que para em
+`npm error Missing: commander@13.1.0 from lock file`, logo na instalação, quer
+dizer que ela rodou com o npm 10: `SKIP_DEPENDENCY_INSTALL` e `NODE_VERSION`
+não estão nas variáveis **de build**. O script do build fixa o preset estático
+do Nuxt: sem isso, ele detecta o Workers Builds e gera uma configuração de
+servidor que o `wrangler deploy` seguiria no lugar do `wrangler.jsonc`.
 
 ### Farmácia (`Pharmacy-System-Demo`)
 
@@ -282,7 +302,20 @@ O nome `pharmacy-demo` é de propósito: o projeto da loja real se chama
   `_headers` como o Pages aplicava. Sem ela, a demo aparece como uma caixa
   branca dentro do hub.
 - As variáveis entram no build, não no navegador em tempo de execução: depois
-  de mudar uma, rode o build de novo (ou faça um push).
+  de mudar uma, construa de novo. Em **Deployments › View build history**
+  (no fim da página), abra os três pontos do último build e escolha **Retry
+  build**. O retry usa as configurações de agora. Isso é mais garantido que um
+  commit vazio, que neste deploy não disparou build nenhum.
+- Confira os valores no log, letra por letra. Um domínio digitado errado gera
+  um build verde e um front que não acha a API nem abre no hub. O build do
+  BarberShop imprime o que usou:
+
+  ```
+  [generate:demo] API: https://barbershop-api.<domínio>
+  [generate:demo] frame-ancestors: 'self' https://<domínio>
+  ```
+
+  O da farmácia não imprime nada. Confira o resultado no ar (fim desta seção).
 - O log certo termina com `npx wrangler deploy` lendo os arquivos da pasta de
   saída (`Read … files from the assets directory`). *Could not detect a
   directory containing static files* quer dizer que o diretório raiz não está
@@ -294,7 +327,15 @@ O nome `pharmacy-demo` é de propósito: o projeto da loja real se chama
 
 Confira: `https://barbershop.<domínio>` e `https://pharmacy.<domínio>` abrem a
 demo em inglês, um link profundo recarregado (por exemplo `/admin`) não dá 404,
-e o login de demo de cada uma funciona.
+e o login de demo de cada uma funciona. E que só o hub pode embutir cada front:
+
+```powershell
+curl.exe -sI https://pharmacy.<domínio>/ | findstr /i "frame-ancestors x-frame-options"
+```
+
+A resposta tem `frame-ancestors 'self' https://<domínio>` e nenhum
+`X-Frame-Options`. Com o mesmo comando no `barbershop.<domínio>`, o resultado é
+igual.
 
 ---
 
@@ -314,14 +355,22 @@ roda antes, e depois do deploy um teste confere o site no ar. Até a variável
    ```
 
    Depois, no painel, **Workers & Pages › portfoliohub › Custom domains**:
-   `<domínio>` (o domínio raiz).
+   `<domínio>` (o domínio raiz). Se o `portfoliohub` não aparecer na lista de
+   **Workers & Pages** (aqui ela mostrava só os dois Workers), abra o projeto
+   direto em `https://dash.cloudflare.com/<account-id>/pages/view/portfoliohub`.
+   Enquanto o domínio não estiver ligado, com o certificado emitido, ele
+   responde **522**, e o passo *Check the site answers* do deploy falha. Ligue o
+   domínio antes do primeiro deploy (passo 5), ou rode o deploy de novo depois.
 2. **O token do deploy:** **My Profile › API Tokens › Create Token › Custom
    token**, permissão **Account › Cloudflare Pages › Edit** e nada mais.
 3. **GitHub › PortfolioHub › Settings › Environments:** crie `production`
    (restrito à branch `main`) com o secret `CLOUDFLARE_API_TOKEN` = o token do
    passo 2.
-4. **Settings › Secrets and variables › Actions › Variables** (do repositório).
-   Todas são públicas por natureza: vão parar no HTML.
+4. **Settings › Secrets and variables › Actions › Variables**, na aba
+   **Repository variables**, não no environment `production`. O `if:` que liga
+   o deploy e o job do smoke test não leem variáveis de environment: com elas
+   lá, o deploy fica *pulado*. Todas são públicas por natureza: vão parar no
+   HTML.
 
    | Variável | Valor |
    |---|---|
@@ -339,8 +388,44 @@ roda antes, e depois do deploy um teste confere o site no ar. Até a variável
    | `PAGES_PROJECT` | `portfoliohub`. **É o interruptor do deploy: defina por último** |
 
 5. **O primeiro deploy:** **Actions › Deploy › Run workflow**, com o SHA
-   completo (40 caracteres) do último commit da `main`. Daí em diante, todo push
-   na `main` publica sozinho.
+   completo (40 caracteres) do último commit da `main`. Na lista de commits do
+   GitHub, o botão de copiar ao lado de cada commit copia o SHA inteiro. Na sua
+   máquina:
+
+   ```powershell
+   git fetch origin
+   git rev-parse origin/main
+   ```
+
+   Daí em diante, todo push na `main` publica sozinho.
+
+**O `www`.** Sem nada configurado, `www.<domínio>` nem existe no DNS, e o
+navegador diz que o endereço não foi encontrado. Ele deve **redirecionar** para
+o domínio raiz, não servir o hub também: as demos só aceitam ser abertas dentro
+de `https://<domínio>` (o `frame-ancestors` dos fronts), então em `www.` as
+janelas das demos ficariam em branco. Na zona do domínio:
+
+1. **DNS › Records › Add record:** tipo `AAAA`, nome `www`, IPv6 `100::`, proxy
+   **ligado** (nuvem laranja). O endereço não leva a lugar nenhum de propósito:
+   o registro só existe para a requisição chegar à Cloudflare, que responde com
+   o redirecionamento antes de procurar qualquer servidor. O certificado
+   universal da zona já cobre `www.`.
+2. **Rules › Create rule › Redirect Rule**, nome `www para o domínio raiz`:
+
+   | Campo | Valor |
+   |---|---|
+   | *When incoming requests match* | **Wildcard pattern**, *Request URL* `http*://www.<domínio>/*` |
+   | *Target URL* | `https://<domínio>/${2}` |
+   | *Status code* | `301` |
+   | *Preserve query string* | ligado |
+
+   O `http*` pega `http://` e `https://`, então a regra funciona mesmo com o
+   *Always Use HTTPS* desligado. Com ele ligado, o `http://www.` continua indo
+   direto para `https://<domínio>`, num salto só. `${2}` é o caminho, o segundo `*`:
+   `www.<domínio>/projects/pharmacy` cai na mesma página do domínio raiz. Os
+   `${n}` contam os `*` do *Request URL* da esquerda para a direita: escrito com
+   `https://`, ele tem um `*` só, o caminho vira `${1}`, e o `${2}` é recusado
+   com *Out of bounds replacement reference*.
 
 ---
 
@@ -348,6 +433,13 @@ roda antes, e depois do deploy um teste confere o site no ar. Até a variável
 
 - `https://<domínio>` abre o hub, e as páginas do BarberShop e da farmácia
   mostram a demo funcionando dentro da janela, com login.
+- O `www` e o `http://` redirecionam. Cada linha mostra onde o endereço termina,
+  depois de seguir os redirecionamentos: tem de ser `200` num `https://` sem
+  `www`, com o caminho e o `?a=1` preservados:
+
+  ```powershell
+  foreach ($u in "http://www.<domínio>/projects/pharmacy?a=1", "https://www.<domínio>/", "http://pharmacy.<domínio>/", "http://barbershop-api.<domínio>/api/demo") { curl.exe -sL -o NUL -w "%{http_code} $u -> %{url_effective}`n" $u }
+  ```
 - A suíte E2E inteira contra produção: **Actions › E2E (production) › Run
   workflow**. Ela entra nas demos através do hub, como um recrutador: framing,
   CORS, cookies entre subdomínios e as URLs de API dos builds. Ou da sua
@@ -362,6 +454,12 @@ roda antes, e depois do deploy um teste confere o site no ar. Até a variável
 
   O login da farmácia tem limite de 10 por 5 minutos por IP: rodar a suíte
   várias vezes seguidas esbarra nele.
+
+  Cada teste apaga o que criou, mas só se chegar ao fim. Uma rodada
+  interrompida (a rede caiu, um Ctrl+C) deixa na vitrine da farmácia as ofertas
+  `Offer e2e …` que criou. A rodada seguinte falha no teste do carrinho, que
+  encontra duas ofertas com o mesmo nome. Arquive-as no admin da farmácia
+  (login de demo) ou espere o reset de 6 horas.
 
 ---
 
