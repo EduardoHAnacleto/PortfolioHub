@@ -2,7 +2,7 @@
 
 Um hub central de portfólio onde recrutadores podem explorar, entender e **testar ao vivo** os projetos do desenvolvedor — tudo em um único lugar.
 
-> **Estado em 05/12/2026:** aplicação funcional, rodando localmente em Docker, com repositório público no GitHub. Os dois projetos com backend — **BarberShop** e **Pharmacy Storefront** — já têm versão de demo pronta (EF Core InMemory, seed com dados realistas, reset automático, logins públicos), cada uma em seu próprio repositório público, com screenshots no hub e rodando **ao vivo dentro do hub numa simulação local da topologia de produção** (`local-prod/`: um domínio, subdomínios, proxy no lugar do Tunnel). **Nada está implantado ainda**: o plano de hospedagem é Lightsail + Cloudflare (ver [Hosting](#hosting--lightsail--cloudflare); o passo a passo está em [`deploy/README.md`](deploy/README.md)). Os projetos estão em duas categorias — **Em produção** (só link para o site real: a farmácia FarmaVilmo e o Kulumi) e **Desenvolvimento & portfólio** (demos testáveis no hub) —, todas as demos abrem em inglês, e uma suíte E2E (`e2e/`) testa as duas demos através do hub. O HospitalityApp aparece como projeto em desenvolvimento (só a ideia, sem demo). Perfil com nome, cargo, foto, formação, habilidades, contatos e localização (Auckland, visto pós-estudo até agosto de 2028); o começo da bio ainda é o texto genérico do modelo.
+> **Estado em 07/12/2026:** **no ar em https://eduardohaporthub.com.** O hub está no Cloudflare Pages, publicado pelo GitHub Actions a cada push na `main`; os fronts das duas demos são Workers na Cloudflare (`barbershop.` e `pharmacy.`), e as APIs rodam num Lightsail de 1 GB atrás de um Cloudflare Tunnel (`barbershop-api.` e `pharmacy-api.`). Ver [Hosting](#hosting--lightsail--cloudflare); o passo a passo está em [`deploy/README.md`](deploy/README.md). Os dois projetos com backend — **BarberShop** e **Pharmacy Storefront** — têm versão de demo (EF Core InMemory, seed com dados realistas, reset automático, logins públicos), cada uma em seu próprio repositório público, com screenshots no hub e rodando **ao vivo dentro do hub**. A simulação local da topologia de produção (`local-prod/`: um domínio, subdomínios, proxy no lugar do Tunnel) continua servindo para testar antes de publicar. Os projetos estão em duas categorias — **Em produção** (só link para o site real: a farmácia FarmaVilmo e o Kulumi) e **Desenvolvimento & portfólio** (demos testáveis no hub) —, todas as demos abrem em inglês, e uma suíte E2E (`e2e/`) testa o hub e as duas demos através dele, também contra produção. O HospitalityApp aparece como projeto em desenvolvimento (só a ideia, sem demo). Perfil com nome, cargo, foto, formação, habilidades, contatos e localização (Auckland, visto pós-estudo até agosto de 2028); o começo da bio ainda é o texto genérico do modelo.
 
 ---
 
@@ -68,7 +68,7 @@ Landing Page
 | Framework | Next.js 15 (App Router), todas as páginas geradas estaticamente |
 | UI | React 19, TypeScript 5 |
 | Estilização | Tailwind CSS 3.4 |
-| Design | Dark/Tech — fundo `zinc-950`, acento verde neon `#00ff88`, fontes Geist / Geist Mono |
+| Design | Dark/Tech — fundo `zinc-950`, acento verde neon `#00ff88`; texto na fonte do sistema (a pilha `sans` padrão do Tailwind) e Geist Mono, a única webfont, nos rótulos (`font-mono`) |
 | Build | Export estático (`output: "export"`) em `out/` — sem servidor em produção |
 | Hospedagem | Cloudflare Pages (cabeçalhos em `public/_headers`) |
 | Container (local) | Docker multi-stage: build em `node:22-alpine`, servido por `caddy:2.10-alpine` igual ao Pages — rotas limpas, `404.html`, mesmos cabeçalhos (`docker/Caddyfile`); imagem ~90MB |
@@ -132,7 +132,7 @@ Pontos importantes:
 
 ## Hosting — Lightsail + Cloudflare
 
-**Decisão (06/12/2026), ainda não implantada; o passo a passo está em [`deploy/README.md`](deploy/README.md).** O Lightsail substitui o EC2 x86 do plano de 28/11/2026 com a mesma ideia (uma VM x86 pequena só com as APIs, atrás do Tunnel), mas com preço fixo e IPv4 incluído no pacote; a FarmaVilmo já roda lá. O plano de 28/11 tinha substituído a VPS Hetzner CX32 com nginx + Let's Encrypt: só as duas APIs precisam de processo rodando, e todo o resto é arquivo estático.
+**Decisão (06/12/2026), no ar desde 07/12/2026; o passo a passo está em [`deploy/README.md`](deploy/README.md).** O Lightsail substitui o EC2 x86 do plano de 28/11/2026 com a mesma ideia (uma VM x86 pequena só com as APIs, atrás do Tunnel), mas com preço fixo e IPv4 incluído no pacote; a FarmaVilmo já roda lá. O plano de 28/11 tinha substituído a VPS Hetzner CX32 com nginx + Let's Encrypt: só as duas APIs precisam de processo rodando, e todo o resto é arquivo estático.
 
 | Peça | Onde | Por quê |
 |------|------|---------|
@@ -145,14 +145,16 @@ Pontos importantes:
 
 ```
 <domínio>                  → PortfolioHub              (Cloudflare, estático)
+www.<domínio>              → 301 para <domínio>       (Redirect Rule da zona)
 barbershop.<domínio>       → front do BarberShop       (Cloudflare, estático)
 barbershop-api.<domínio>   → Tunnel → barbershop-api:8080   (Lightsail)
 pharmacy.<domínio>         → front do Pharmacy         (Cloudflare, estático)
 pharmacy-api.<domínio>     → Tunnel → pharmacy-api:80       (Lightsail)
 ```
 
+- **Por que o `www` só redireciona (07/12/2026):** sem registro no DNS, quem digitava `www.` recebia "servidor não encontrado". Houve um relato assim, no Safari do iPhone. Servir o hub também em `www.` deixaria as janelas das demos em branco: o `frame-ancestors` dos fronts aceita só `https://<domínio>`. Por isso o `www.` responde com um 301 para o domínio raiz, mantendo o caminho. Junto, o *Always Use HTTPS* da zona passou a mandar os fronts e as APIs para `https://`; antes, eles respondiam também em `http://`.
 - **Por que `barbershop-api.` e não `api.barbershop.`:** o certificado gratuito da Cloudflare (Universal SSL) cobre o domínio e **um** nível de subdomínio; dois níveis exigem certificado pago.
-- **Por que um domínio só:** os cookies de sessão — `bs_token` do BarberShop (`SameSite=Lax`) e o refresh token do Pharmacy (`SameSite=Strict`) — só viajam se hub, front e API forem o mesmo *site*. Subdomínios de um mesmo domínio são o mesmo site. Já `*.pages.dev` é um sufixo público: cada projeto lá seria um site diferente, e os cookies dentro do iframe do hub virariam third-party (bloqueados).
+- **Por que um domínio só:** os cookies de sessão — `bs_token` do BarberShop (`SameSite=Lax`) e o refresh token do Pharmacy (`SameSite=Strict`) — só viajam se hub, front e API forem o mesmo *site*. Subdomínios de um mesmo domínio são o mesmo site. Já `*.pages.dev` (e `*.workers.dev`) é um sufixo público: cada projeto lá seria um site diferente, e os cookies dentro do iframe do hub virariam third-party (bloqueados).
 
 **Dimensionamento (medido localmente, 28/11/2026)**
 
@@ -276,8 +278,8 @@ Cada projeto com backend ganhou um **repositório de demo público**, separado d
 
 | Projeto | Stack | Read-me | Demo ao vivo | Código |
 |---------|-------|---------|--------------|--------|
-| BarberShop | Nuxt.js + .NET API (C#) | ✅ completo, 3 screenshots | ✅ local (topologia de produção) · ⏳ deploy | público — `BarberShop-Demo` |
-| Pharmacy Storefront (demo) | Vue 3 + ASP.NET Core 9 | ✅ completo, 3 screenshots | ✅ local (topologia de produção) · ⏳ deploy | público — `Pharmacy-System-Demo` |
+| BarberShop | Nuxt.js + .NET API (C#) | ✅ completo, 3 screenshots | ✅ no ar (`barbershop.<domínio>`) · ✅ local (topologia de produção) | público — `BarberShop-Demo` |
+| Pharmacy Storefront (demo) | Vue 3 + ASP.NET Core 9 | ✅ completo, 3 screenshots | ✅ no ar (`pharmacy.<domínio>`) · ✅ local (topologia de produção) | público — `Pharmacy-System-Demo` |
 | PortfolioHub | Next.js | ✅ com galeria (4 screenshots + GIF) | — o hub não embeda a si mesmo | público |
 | HospitalityApp | .NET (monolito modular) + Nuxt + Expo, PostgreSQL, Redis | ✅ a ideia e como está sendo construído; selo "In development" | — ainda não há demo | privado |
 
@@ -306,16 +308,16 @@ HospitalityApp (`status: "in-development"`) ocupa a vaga do antigo placeholder P
 5. ~~Publicar as demos~~ → `BarberShop-Demo` e `Pharmacy-System-Demo`, públicos (28/11/2026); Pharmacy entrou no hub no lugar do Project Two
 6. Preencher o `.env`: nome, cargo e bio (foto, GitHub, LinkedIn e email já preenchidos no `.env` local — repetir no do deploy). Formação e habilidades ficam no código (`src/components/About.tsx`)
 7. ~~Screenshots do BarberShop e do Pharmacy~~ (30/11/2026); ~~Project Three~~ → HospitalityApp, em desenvolvimento (05/12/2026)
-8. ~~Export estático do hub~~ e ~~CI/CD~~ (05/12/2026) → falta só a configuração única da Cloudflare e do GitHub, em [CI/CD](#cicd)
-9. Registrar o domínio e colocar o DNS na Cloudflare
-10. Lightsail de 1 GB com o `deploy/demos/bootstrap.sh`, o `.env` (domínio, as duas chaves JWT, o token do Tunnel) e `docker compose up -d`: as duas APIs, o Redis do BarberShop e o `cloudflared` com os dois hostnames de API. Passo a passo em [`deploy/README.md`](deploy/README.md)
-11. Cloudflare: o projeto do Pages do hub (deploy pelo `deploy.yml`) e os Workers dos dois fronts de demo (Workers Builds pelo Git), com as variáveis da tabela acima e os subdomínios
-12. Validar em produção: iframe, logins, cookies e o reset de 6 h
+8. ~~Export estático do hub~~ e ~~CI/CD~~ (05/12/2026) → ~~configuração única da Cloudflare e do GitHub~~ (07/12/2026), em [CI/CD](#cicd)
+9. ~~Registrar o domínio e colocar o DNS na Cloudflare~~ → `eduardohaporthub.com`
+10. ~~Lightsail de 1 GB com o `deploy/demos/bootstrap.sh`, o `.env` e `docker compose up -d`~~ (07/12/2026): as duas APIs, o Redis do BarberShop e o `cloudflared` com os dois hostnames de API
+11. ~~Cloudflare: o projeto do Pages do hub e os Workers dos dois fronts de demo~~ (07/12/2026), com as variáveis da tabela acima e os subdomínios
+12. Validar em produção: ~~iframe, logins, cookies e links~~ (07/12/2026: cada teste da suíte E2E passou contra produção, no desktop e nos dois celulares, e todo link do hub responde); falta ver o reset de 6 h acontecer
 13. Iterar design e adicionar mais projetos
 
 **Pendências técnicas conhecidas**
 - Suporte a vídeo na galeria implementado, mas nunca testado com um arquivo real
-- Hub com testes E2E (`e2e/`) mas sem CI: a suíte depende do portfólio no ar, então o natural é rodá-la depois de cada deploy, contra o domínio real
+- Os testes das demos (`@demos`) só rodam à mão (`e2e-production.yml`), porque mexem nos dados delas. Uma rodada interrompida no meio deixa ofertas `Offer e2e …` na vitrine da farmácia até o reset, e a rodada seguinte falha no teste do carrinho ([`deploy/README.md`](deploy/README.md), seção 7)
 - Antes de o JavaScript carregar (conexões muito lentas), os links da landing pulam em vez de rolar — comportamento de fallback esperado
 - Demos: o upgrade dos pacotes com vulnerabilidade alta foi adiado; os refresh tokens do Pharmacy não sobrevivem a um reset (o admin precisa entrar de novo)
-- Demos: o deploy na Cloudflare e o Tunnel ainda não foram testados de verdade
+- Pharmacy demo: o `og:image` do `index.html` é relativo (`/og-image.jpg`), e quem gera a prévia de um link compartilhado (WhatsApp, LinkedIn) espera uma URL absoluta
