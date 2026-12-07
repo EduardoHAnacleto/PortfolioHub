@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { site } from "@/config/site";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
+// The one webfont: font-mono (tailwind.config.ts) - labels, tags, the footer.
+// Body text is in the visitor's system font, Tailwind's default sans stack.
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 const description = "Explore and test my projects live: no setup, no cloning.";
@@ -37,7 +38,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="dark">
-      <body className={`${geistSans.variable} ${geistMono.variable} bg-zinc-950 text-zinc-100 antialiased`}>
+      <body className={`${geistMono.variable} bg-zinc-950 text-zinc-100 antialiased`}>
         {children}
       </body>
     </html>
